@@ -22,6 +22,7 @@
     .roster h2 { margin: 0 0 8px; font-size: 1.1rem; }
     .roster p { margin: 0 0 10px; }
     .online { margin-top: 14px; padding: 14px; border: 1px solid #6c8cbd; border-radius: 12px; background: #18233bdd; }
+    .online[hidden] { display: none; }
     .online h2, .online h3 { margin: 0 0 8px; }
     .online h2 { font-size: 1.1rem; }
     .online h3 { margin-top: 14px; font-size: 1rem; }
@@ -63,7 +64,7 @@
       <p id="heroBio" aria-live="polite"></p>
       <p id="rosterMessage" aria-live="polite"></p>
     </section>
-    <section class="online">
+    <section class="online" hidden>
       <h2>Online samen spelen</h2>
       <div class="online-actions">
         <label>Jouw naam<input id="playerName" maxlength="20" value="Speler"></label>
@@ -82,6 +83,7 @@
   <script>
     (() => {
       "use strict";
+      const ONLINE_ENABLED = false;
       const canvas = document.querySelector("#game");
       const ctx = canvas.getContext("2d");
       const restartButton = document.querySelector("#restart");
@@ -362,13 +364,13 @@
       createLobbyButton.addEventListener("click", createLobby);
       joinLobbyButton.addEventListener("click", joinLobby);
       leaveLobbyButton.addEventListener("click", leaveLobby);
-      if (location.protocol === "http:" || location.protocol === "https:") {
+      if (ONLINE_ENABLED && (location.protocol === "http:" || location.protocol === "https:")) {
         refreshLeaderboard();
         window.setInterval(refreshLeaderboard, 30000);
       } else {
         createLobbyButton.disabled = true;
         joinLobbyButton.disabled = true;
-        onlineStatus.textContent = "Start server.js en open het spel via http://localhost:3000 voor online functies.";
+        onlineStatus.textContent = "Deze versie is voor één speler.";
       }
 
       function resetStage() {

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: superguy
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: SUPERGUY_CHEAT_CODE
+        sync: false

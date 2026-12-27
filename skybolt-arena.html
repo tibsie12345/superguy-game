@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SuperGuy</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background: radial-gradient(ellipse at 50% 20%, #263e66, #10182c 70%);
+      color: #f4f7ff;
+    }
+    main { width: min(100%, 1000px); padding: 18px; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.4rem, 4vw, 2rem); }
+    p { margin: 0 0 12px; color: #d3def5; }
+    .frame { position: relative; border: 2px solid #6c8cbd; border-radius: 12px; overflow: hidden; box-shadow: 0 18px 60px #0008; }
+    canvas { display: block; width: 100%; background: #87c9e8; image-rendering: auto; }
+    .hint { margin-top: 10px; font-size: .92rem; }
+    .roster { margin-top: 14px; padding: 14px; border: 1px solid #6c8cbd; border-radius: 12px; background: #18233bdd; }
+    .roster h2 { margin: 0 0 8px; font-size: 1.1rem; }
+    .roster p { margin: 0 0 10px; }
+    .online { margin-top: 14px; padding: 14px; border: 1px solid #6c8cbd; border-radius: 12px; background: #18233bdd; }
+    .online h2, .online h3 { margin: 0 0 8px; }
+    .online h2 { font-size: 1.1rem; }
+    .online h3 { margin-top: 14px; font-size: 1rem; }
+    .online-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+    .online label { display: grid; gap: 4px; color: #d3def5; font-size: .88rem; }
+    .online input { min-width: 150px; padding: 8px; border: 1px solid #8298bc; border-radius: 6px; background: #10182c; color: #fff; }
+    .online button { position: static; transform: none; padding: 8px 12px; background: #283954; color: #fff; font-size: .9rem; }
+    .online button:disabled { opacity: .55; cursor: not-allowed; }
+    .online p { margin: 8px 0; }
+    .online ol, .online ul { margin: 6px 0 0; padding-left: 24px; color: #d3def5; }
+    .heroes { display: flex; flex-wrap: wrap; gap: 8px; }
+    .heroes button {
+      position: static; transform: none; padding: 8px 12px; border: 1px solid #8298bc;
+      background: #283954; color: #fff; font-size: .9rem;
+    }
+    .heroes button.selected { background: #ffe15a; color: #18213a; }
+    .heroes button:disabled { opacity: .6; cursor: not-allowed; }
+    button {
+      position: absolute; left: 50%; top: 57%; transform: translate(-50%, -50%);
+      border: 0; border-radius: 8px; padding: 12px 22px; background: #ffe15a;
+      color: #18213a; font-weight: 800; font-size: 1rem; cursor: pointer;
+    }
+    button[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>SuperGuy</h1>
+    <p>Help Tibsie door 100 levels, verdeeld over vijf werelden, en versla de bazen!</p>
+    <div class="frame">
+      <canvas id="game" width="960" height="540" aria-label="SuperGuy game"></canvas>
+      <button id="restart" hidden>Volgende level</button>
+    </div>
+    <p class="hint"><strong>Besturing:</strong> A/D of ←/→ bewegen · W/↑/Spatie springen · J of X aanvallen · K superaanval (Ohio en Rex) · houd springen vast om met Rex te vliegen</p>
+    <section class="roster">
+      <h2>Helden &amp; munten</h2>
+      <p id="wallet"></p>
+      <div id="heroes" class="heroes"></div>
+      <p id="heroBio" aria-live="polite"></p>
+      <p id="rosterMessage" aria-live="polite"></p>
+    </section>
+    <section class="online">
+      <h2>Online samen spelen</h2>
+      <div class="online-actions">
+        <label>Jouw naam<input id="playerName" maxlength="20" value="Speler"></label>
+        <button id="createLobby">Maak lobby</button>
+        <label>Lobbycode<input id="lobbyCodeInput" maxlength="6" placeholder="ABC123" autocomplete="off"></label>
+        <button id="joinLobby">Doe mee</button>
+        <button id="leaveLobby" disabled>Verlaat lobby</button>
+      </div>
+      <p id="onlineStatus" aria-live="polite">Start de Node-server om online te spelen.</p>
+      <p id="roomCodeLabel"></p>
+      <ul id="onlinePlayers"></ul>
+      <h3>Scorebord</h3>
+      <ol id="leaderboard"><li>Verbind met de server om scores te laden.</li></ol>
+    </section>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const restartButton = document.querySelector("#restart");
+      const walletLabel = document.querySelector("#wallet");
+      const heroesElement = document.querySelector("#heroes");
+      const heroBio = document.querySelector("#heroBio");
+      const rosterMessage = document.querySelector("#rosterMessage");
+      const playerNameInput = document.querySelector("#playerName");
+      const lobbyCodeInput = document.querySelector("#lobbyCodeInput");
+      const createLobbyButton = document.querySelector("#createLobby");
+      const joinLobbyButton = document.querySelector("#joinLobby");
+      const leaveLobbyButton = document.querySelector("#leaveLobby");
+      const onlineStatus = document.querySelector("#onlineStatus");
+      const roomCodeLabel = document.querySelector("#roomCodeLabel");
+      const onlinePlayersList = document.querySelector("#onlinePlayers");
+      const leaderboardList = document.querySelector("#leaderboard");
+      const W = canvas.width, H = canvas.height, floorY = 448;
+      const LEVELS_PER_WORLD = 20, WORLD_COUNT = 5;
+      const TOTAL_LEVELS = LEVELS_PER_WORLD * WORLD_COUNT;
+      const keys = new Set();
+      const worlds = [
+        { name: "Aarde", bossName: "Mondo", theme: "earth", interval: 88, sky: "#91b8bd", far: "#638781" },
+        { name: "Graslanden", bossName: "Toasti", theme: "grass", interval: 86, sky: "#75c7eb", far: "#5ba878" },
+        { name: "Paddenstoelenbos", bossName: "Gurd", theme: "mushroom", interval: 74, sky: "#a7cbb4", far: "#527c68" },
+        { name: "Waterwereld", bossName: "Bijond", theme: "water", interval: 62, sky: "#318eb8", far: "#1c6280" },
+        { name: "Lavazone", bossName: "ROAR", theme: "lava", interval: 58, sky: "#6d3040", far: "#392b3e" }
+      ];
+      const heroes = [
+        { id: "zip", name: "Tibsie", role: "geen speciale kracht", bio: "Tibsie heeft geen speciale kracht. Elke aanval doet 1 schade.", price: 0, speed: 4.4, jump: 11.8, hp: 5, power: 1, color: "#1789ed", accent: "#1768cb" },
+        { id: "cinder", name: "Cindy", role: "dubbele sprong", bio: "Druk na Cindy's eerste sprong nog een keer op springen om haar tweede sprong te gebruiken.", price: 20, speed: 3.8, jump: 11.5, hp: 6, power: 1, color: "#ef8044", accent: "#b84937" },
+        { id: "mica", name: "Ohio", role: "superaanval · 20 sec.", bio: "Druk op K voor Ohio's superaanval. Deze doet veel schade en laadt in 20 seconden weer op.", price: 35, speed: 5.3, jump: 11.5, hp: 5, power: 1, color: "#6d61d9", accent: "#433d9e" },
+        { id: "rex", name: "Rex", role: "dubbele schade · dubbele sprong · vliegen · superaanval", bio: "Rex doet dubbele schade, kan dubbel springen en vliegen door springen vast te houden, en gebruikt K voor een superaanval die elke 20 seconden oplaadt.", price: 50, speed: 4.2, jump: 11.8, hp: 5, power: 2, color: "#df4e54", accent: "#872e46" }
+      ];
+      function getLevel(index) {
+        const worldIndex = Math.floor(index / LEVELS_PER_WORLD);
+        const worldLevel = index % LEVELS_PER_WORLD + 1;
+        const world = worlds[worldIndex];
+        if (!world) throw new RangeError(`Geen wereld beschikbaar voor level ${index + 1}.`);
+        const healthByLevel = [10, 15, 17, 20];
+        const rewardByLevel = [3, 5, 10, 20];
+        return {
+          ...world,
+          name: `${world.name} ${worldLevel}`,
+          worldNumber: worldIndex + 1,
+          worldLevel,
+          hp: healthByLevel[index] ?? 20 + (index - 3) * 3,
+          reward: rewardByLevel[index] ?? 3,
+          interval: Math.max(38, world.interval - Math.floor((worldLevel - 1) * .7))
+        };
+      }
+      let player, boss, shots, particles, frame, state, attackCooldown, invulnerable;
+      let levelIndex = 0, selectedHero = "zip", bank = 0, unlocked = ["zip"];
+      let jumpPressed = false;
+      let onlineLobby = null, eventSource = null, remotePlayers = new Map(), lastPositionSent = 0;
+
+      try {
+        const saved = JSON.parse(localStorage.getItem("skybolt-save") || "{}");
+        if (Number.isInteger(saved.bank) && saved.bank >= 0) bank = saved.bank;
+        if (Array.isArray(saved.unlocked)) {
+          const savedHeroes = saved.unlocked.map(id => id === "pip" ? "rex" : id);
+          unlocked = [...new Set(["zip", ...savedHeroes.filter(id => heroes.some(h => h.id === id))])];
+        }
+        const savedSelection = saved.selectedHero === "pip" ? "rex" : saved.selectedHero;
+        if (unlocked.includes(savedSelection)) selectedHero = savedSelection;
+      } catch (error) {
+        console.warn("Opgeslagen voortgang kon niet worden gelezen; een nieuw spel wordt gestart.", error);
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem("skybolt-save", JSON.stringify({ bank, unlocked, selectedHero }));
+        } catch (error) {
+          rosterMessage.textContent = "Voortgang kon niet worden opgeslagen in deze browser.";
+          console.error("Voortgang opslaan is mislukt.", error);
+        }
+      }
+      function currentHero() { return heroes.find(h => h.id === selectedHero); }
+      function renderRoster() {
+        walletLabel.textContent = `Je hebt ${bank} munten. Kies een vrijgespeelde held of koop een nieuwe.`;
+        heroBio.textContent = currentHero().bio;
+        heroesElement.replaceChildren();
+        for (const hero of heroes) {
+          const button = document.createElement("button");
+          const isUnlocked = unlocked.includes(hero.id);
+          const availability = isUnlocked ? (hero.id === "zip" ? "gratis" : "vrijgespeeld") : `${hero.price} munten`;
+          button.textContent = `${hero.name} · ${availability} · ${hero.role}`;
+          button.title = `${hero.name}: ${hero.role}`;
+          button.classList.toggle("selected", hero.id === selectedHero);
+          button.disabled = state === "playing" || (!isUnlocked && bank < hero.price);
+          button.addEventListener("click", () => {
+            if (state === "playing") return;
+            let message;
+            if (!unlocked.includes(hero.id)) {
+              if (bank < hero.price) return;
+              bank -= hero.price;
+              unlocked.push(hero.id);
+              message = `${hero.name} vrijgespeeld en gekozen!`;
+            } else {
+              message = `${hero.name} gekozen.`;
+            }
+            selectedHero = hero.id;
+            saveProgress();
+            if (onlineLobby) sendLobbyAction("hero", { heroId: hero.id });
+            if (state === "ready") resetStage();
+            rosterMessage.textContent = message;
+            renderRoster();
+          });
+          heroesElement.append(button);
+        }
+      }
+
+      async function apiRequest(path, body) {
+        const options = body === undefined ? {} : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        };
+        const response = await fetch(path, options);
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `Serverfout (${response.status})`);
+        return result;
+      }
+      function renderOnlinePlayers(players) {
+        const activeIds = new Set(players.map(member => member.id));
+        for (const id of remotePlayers.keys()) if (!activeIds.has(id)) remotePlayers.delete(id);
+        onlinePlayersList.replaceChildren();
+        for (const member of players) {
+          if (member.id !== onlineLobby?.playerId) remotePlayers.set(member.id, member);
+          const hero = heroes.find(item => item.id === member.heroId);
+          const row = document.createElement("li");
+          row.textContent = `${member.name}${member.id === onlineLobby?.playerId ? " (jij)" : ""} — ${hero?.name || "Tibsie"}`;
+          onlinePlayersList.append(row);
+        }
+      }
+      function renderLeaderboard(entries) {
+        leaderboardList.replaceChildren();
+        if (!entries.length) {
+          const empty = document.createElement("li");
+          empty.textContent = "Nog geen scores. Versla samen een baas om te beginnen!";
+          leaderboardList.append(empty);
+          return;
+        }
+        for (const entry of entries) {
+          const row = document.createElement("li");
+          row.textContent = `${entry.name} — ${entry.levels} levels, ${entry.coins} munten`;
+          leaderboardList.append(row);
+        }
+      }
+      function updateLobbyControls() {
+        const connected = Boolean(onlineLobby);
+        createLobbyButton.disabled = connected;
+        joinLobbyButton.disabled = connected;
+        leaveLobbyButton.disabled = !connected;
+      }
+      function syncRoom(data) {
+        if (Number.isInteger(data.levelIndex) && data.levelIndex !== levelIndex) {
+          levelIndex = data.levelIndex;
+          resetStage();
+        }
+        if (boss && Number.isInteger(data.bossHp)) boss.hp = data.bossHp;
+        if (data.players) renderOnlinePlayers(data.players);
+        state = data.stageWon
+          ? (levelIndex === TOTAL_LEVELS - 1 ? "won" : "stage-won")
+          : data.playing ? "playing" : "ready";
+        restartButton.hidden = !["stage-won", "won", "lost"].includes(state);
+        if (state === "stage-won") restartButton.textContent = "Volgende level";
+        if (state === "won") restartButton.textContent = "Opnieuw spelen";
+        renderRoster();
+      }
+      function handleRoomEvent(message) {
+        if (message.type === "snapshot" || message.type === "level_started") {
+          syncRoom(message);
+          if (message.type === "level_started") {
+            onlineStatus.textContent = `Level gestart in lobby ${onlineLobby.code}.`;
+            if (message.playing) state = "playing";
+          }
+        } else if (message.type === "players_update") {
+          renderOnlinePlayers(message.players);
+        } else if (message.type === "player_moved") {
+          if (message.player.id !== onlineLobby.playerId) remotePlayers.set(message.player.id, message.player);
+        } else if (message.type === "boss_update") {
+          boss.hp = message.bossHp;
+          boss.flash = 8;
+          if (message.kind === "super") burst(boss.x, boss.y - 20, "#d4a9ff", 18);
+        } else if (message.type === "level_complete") {
+          boss.hp = 0;
+          finish(message.final ? "won" : "stage-won");
+        } else if (message.type === "leaderboard") {
+          renderLeaderboard(message.entries);
+        } else if (message.type === "server_error") {
+          onlineStatus.textContent = message.message;
+        }
+      }
+      function connectToLobby(result) {
+        onlineLobby = { code: result.code, playerId: result.player.id };
+        roomCodeLabel.textContent = `Deel deze lobbycode met je vrienden: ${result.code}`;
+        onlineStatus.textContent = `Verbinden met lobby ${result.code}…`;
+        remotePlayers.clear();
+        updateLobbyControls();
+        if (eventSource) eventSource.close();
+        eventSource = new EventSource(`/api/events?code=${encodeURIComponent(result.code)}&playerId=${encodeURIComponent(result.player.id)}`);
+        eventSource.onopen = () => { onlineStatus.textContent = `Verbonden met lobby ${result.code}.`; };
+        eventSource.onerror = () => { onlineStatus.textContent = "Verbinding herstellen…"; };
+        eventSource.onmessage = event => {
+          try {
+            handleRoomEvent(JSON.parse(event.data));
+          } catch (error) {
+            onlineStatus.textContent = "Er ging iets mis met een online spelupdate.";
+            console.error("Ongeldige lobby-update ontvangen.", error);
+          }
+        };
+      }
+      function sendLobbyAction(action, data = {}) {
+        if (!onlineLobby) return;
+        apiRequest("/api/lobby/action", {
+          code: onlineLobby.code, playerId: onlineLobby.playerId, action, data
+        }).catch(error => {
+          onlineStatus.textContent = `Online actie mislukt: ${error.message}`;
+        });
+      }
+      async function createLobby() {
+        try {
+          const result = await apiRequest("/api/lobby/create", {
+            name: playerNameInput.value, heroId: selectedHero
+          });
+          connectToLobby(result);
+        } catch (error) {
+          onlineStatus.textContent = `Lobby maken mislukt: ${error.message}`;
+        }
+      }
+      async function joinLobby() {
+        try {
+          const result = await apiRequest("/api/lobby/join", {
+            name: playerNameInput.value,
+            heroId: selectedHero,
+            code: lobbyCodeInput.value.trim().toUpperCase()
+          });
+          if (result.cheat) {
+            bank += result.coins;
+            unlocked = [...new Set([...unlocked, ...result.unlockedHeroes])];
+            saveProgress();
+            renderRoster();
+            rosterMessage.textContent = `Cheat geactiveerd: ${result.coins} munten erbij, alle helden vrijgespeeld en Rex heeft alle superkrachten!`;
+            onlineStatus.textContent = "Cheat geactiveerd. Geen lobby gestart.";
+            lobbyCodeInput.value = "";
+            return;
+          }
+          connectToLobby(result);
+        } catch (error) {
+          onlineStatus.textContent = `Lobby binnengaan mislukt: ${error.message}`;
+        }
+      }
+      async function leaveLobby() {
+        if (!onlineLobby) return;
+        const leaving = onlineLobby;
+        if (eventSource) eventSource.close();
+        eventSource = null;
+        onlineLobby = null;
+        remotePlayers.clear();
+        try {
+          await apiRequest("/api/lobby/leave", { code: leaving.code, playerId: leaving.playerId });
+          onlineStatus.textContent = "Je hebt de lobby verlaten.";
+        } catch (error) {
+          onlineStatus.textContent = `Lobby verlaten: ${error.message}`;
+        }
+        roomCodeLabel.textContent = "";
+        onlinePlayersList.replaceChildren();
+        updateLobbyControls();
+      }
+      async function refreshLeaderboard() {
+        try {
+          const result = await apiRequest("/api/leaderboard");
+          renderLeaderboard(result.entries);
+        } catch (error) {
+          onlineStatus.textContent = `Scorebord niet bereikbaar: ${error.message}`;
+        }
+      }
+      createLobbyButton.addEventListener("click", createLobby);
+      joinLobbyButton.addEventListener("click", joinLobby);
+      leaveLobbyButton.addEventListener("click", leaveLobby);
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        refreshLeaderboard();
+        window.setInterval(refreshLeaderboard, 30000);
+      } else {
+        createLobbyButton.disabled = true;
+        joinLobbyButton.disabled = true;
+        onlineStatus.textContent = "Start server.js en open het spel via http://localhost:3000 voor online functies.";
+      }
+
+      function resetStage() {
+        const level = getLevel(levelIndex);
+        const hero = currentHero();
+        player = { x: 150, y: floorY - 38, vx: 0, vy: 0, face: 1, hp: hero.hp, maxHp: hero.hp, grounded: true, jumpsLeft: ["cinder", "rex"].includes(hero.id) ? 2 : 1, superReadyAt: 0, superFlash: 0 };
+        boss = { x: 735, y: floorY - 76, hp: level.hp, maxHp: level.hp, timer: 65, flash: 0 };
+        shots = []; particles = []; frame = 0; attackCooldown = 0; invulnerable = 0;
+        state = "ready";
+        restartButton.textContent = "Volgende level";
+        restartButton.hidden = levelIndex === 0;
+        renderRoster();
+      }
+
+      function start() {
+        if (state !== "ready") return;
+        state = "playing";
+        if (onlineLobby) sendLobbyAction("start");
+      }
+      function hitBoss() {
+        if (attackCooldown > 0 || state !== "playing") return;
+        attackCooldown = 24;
+        const inRange = Math.abs(player.x - boss.x) < 92 && Math.abs(player.y - boss.y) < 82;
+        const facing = Math.sign(boss.x - player.x) === player.face;
+        if (inRange && facing) {
+          if (onlineLobby) {
+            sendLobbyAction("attack");
+          } else {
+            boss.hp = Math.max(0, boss.hp - currentHero().power);
+            boss.flash = 10;
+            burst(boss.x, boss.y - 20, "#fff39a", 9);
+            if (boss.hp === 0) finish(levelIndex === TOTAL_LEVELS - 1 ? "won" : "stage-won");
+          }
+        } else {
+          burst(player.x + player.face * 26, player.y, "#b8f3ff", 5);
+        }
+      }
+      function superAttack() {
+        if (state !== "playing" || !["mica", "rex"].includes(currentHero().id) || performance.now() < player.superReadyAt) return;
+        player.superReadyAt = performance.now() + 20000;
+        player.superFlash = 18;
+        if (onlineLobby) {
+          sendLobbyAction("super");
+        } else {
+          boss.hp = Math.max(0, boss.hp - (currentHero().id === "rex" ? 10 : 5));
+          boss.flash = 16;
+          burst(boss.x, boss.y - 20, "#d4a9ff", 24);
+          if (boss.hp === 0) finish(levelIndex === TOTAL_LEVELS - 1 ? "won" : "stage-won");
+        }
+      }
+      function finish(result) {
+        state = result;
+        if (result === "stage-won" || result === "won") {
+          const reward = getLevel(levelIndex).reward;
+          bank += reward;
+          rosterMessage.textContent = `Level gehaald! Je kreeg ${reward} munten.`;
+          saveProgress();
+        }
+        restartButton.textContent = result === "stage-won" ? "Volgende level" : "Opnieuw spelen";
+        restartButton.hidden = false;
+        renderRoster();
+      }
+      function burst(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2, speed = 1 + Math.random() * 4;
+          particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 24, color });
+        }
+      }
+
+      function keyDown(e) {
+        const k = e.key.toLowerCase();
+        if (["arrowleft", "arrowright", "arrowup", " "].includes(k)) e.preventDefault();
+        if (["w", "arrowup", " "].includes(k) && !keys.has(k)) jumpPressed = true;
+        keys.add(k);
+        if (k === "enter") {
+          if (state === "ready") start();
+          else if (state === "stage-won") restartButton.click();
+          else if (onlineLobby && state === "won") sendLobbyAction("restart");
+          else if (onlineLobby && state === "lost") leaveLobby().then(resetGame);
+          else if (state === "won" || state === "lost") resetGame();
+        }
+        if ((k === "j" || k === "x") && !e.repeat) { start(); hitBoss(); }
+        if (k === "k" && !e.repeat) superAttack();
+      }
+      window.addEventListener("keydown", keyDown);
+      window.addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+      restartButton.addEventListener("click", () => {
+        if (onlineLobby && state === "stage-won") sendLobbyAction("next");
+        else if (onlineLobby && state === "won") sendLobbyAction("restart");
+        else if (onlineLobby && state === "lost") leaveLobby().then(resetGame);
+        else if (state === "stage-won") { levelIndex++; resetStage(); }
+        else resetGame();
+      });
+      function resetGame() { levelIndex = 0; resetStage(); }
+
+      function update() {
+        frame++;
+        if (state === "playing") {
+          const hero = currentHero();
+          const left = keys.has("a") || keys.has("arrowleft");
+          const right = keys.has("d") || keys.has("arrowright");
+          const jump = keys.has("w") || keys.has("arrowup") || keys.has(" ");
+          player.vx = (right - left) * hero.speed;
+          if (player.vx) player.face = Math.sign(player.vx);
+          if (jumpPressed && player.jumpsLeft > 0) {
+            player.vy = -hero.jump;
+            player.grounded = false;
+            player.jumpsLeft--;
+          }
+          player.x = Math.max(28, Math.min(W - 28, player.x + player.vx));
+          if (hero.id === "rex" && jump && !player.grounded) player.vy = Math.max(-3.2, player.vy - .3);
+          else player.vy += .52;
+          player.y += player.vy;
+          if (player.y < 62) { player.y = 62; player.vy = 0; }
+          if (player.y >= floorY - 38) {
+            player.y = floorY - 38; player.vy = 0; player.grounded = true;
+            player.jumpsLeft = ["cinder", "rex"].includes(hero.id) ? 2 : 1;
+          }
+          if (attackCooldown > 0) attackCooldown--;
+          if (player.superFlash > 0) player.superFlash--;
+          if (invulnerable > 0) invulnerable--;
+          if (boss.flash > 0) boss.flash--;
+
+          boss.timer--;
+          if (boss.timer <= 0) {
+            boss.timer = Math.max(42, getLevel(levelIndex).interval - (boss.maxHp - boss.hp) * 2);
+            const dx = player.x - boss.x, dy = player.y - boss.y;
+            const mag = Math.hypot(dx, dy) || 1;
+            const shotSpeed = Math.min(5.5, 3.1 + levelIndex * .45);
+            shots.push({ x: boss.x, y: boss.y - 28, vx: dx / mag * shotSpeed, vy: dy / mag * shotSpeed, life: 160 });
+          }
+          for (const shot of shots) {
+            shot.x += shot.vx; shot.y += shot.vy; shot.life--;
+            if (invulnerable === 0 && Math.hypot(shot.x - player.x, shot.y - player.y) < 29) {
+              player.hp--; invulnerable = 70; shot.life = 0;
+              burst(player.x, player.y, "#ff8c83", 10);
+              if (player.hp <= 0) finish("lost");
+            }
+          }
+          shots = shots.filter(s => s.life > 0 && s.x > -20 && s.x < W + 20 && s.y > -20 && s.y < H + 20);
+          if (onlineLobby && performance.now() - lastPositionSent > 100) {
+            lastPositionSent = performance.now();
+            sendLobbyAction("position", { x: player.x, y: player.y, face: player.face });
+          }
+        }
+        jumpPressed = false;
+        for (const p of particles) { p.x += p.vx; p.y += p.vy; p.vy += .1; p.life--; }
+        particles = particles.filter(p => p.life > 0);
+      }
+
+      function roundedRect(x, y, w, h, r, color) {
+        ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+      }
+      function drawBackground() {
+        const level = getLevel(levelIndex);
+        const theme = level.theme;
+        const palettes = {
+          earth: { ground: "#81765e", top: "#887f68", detail: "#d0bd8b" },
+          grass: { ground: "#8c5f3b", top: "#4a9b50", detail: "#e5bf70" },
+          mushroom: { ground: "#493a4b", top: "#6f9252", detail: "#d8b975" },
+          water: { ground: "#174e70", top: "#3fc3d0", detail: "#a3f2e7" },
+          lava: { ground: "#302633", top: "#8f453d", detail: "#ff9c45" }
+        };
+        const palette = palettes[theme] || palettes.earth;
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, level.sky);
+        sky.addColorStop(1, theme === "water" ? "#8de1df" : theme === "lava" ? "#e77749" : "#e0f3db");
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+        if (theme === "grass" || theme === "mushroom" || theme === "earth") {
+          ctx.fillStyle = "#fff8";
+          for (const [x, y, s] of [[120, 95, 1], [400, 140, .8], [790, 78, 1.15]]) {
+            ctx.beginPath(); ctx.ellipse(x, y, 44*s, 12*s, 0, 0, Math.PI*2);
+            ctx.ellipse(x-25*s, y+5*s, 24*s, 10*s, 0, 0, Math.PI*2);
+            ctx.ellipse(x+25*s, y+5*s, 28*s, 11*s, 0, 0, Math.PI*2); ctx.fill();
+          }
+        }
+        ctx.fillStyle = level.far;
+        for (let i = 0; i < 7; i++) {
+          const x = i * 170 - 20;
+          ctx.beginPath(); ctx.moveTo(x, floorY); ctx.quadraticCurveTo(x+65, 260, x+155, floorY); ctx.fill();
+        }
+        if (theme === "earth") {
+          ctx.fillStyle = "#b1a17b";
+          for (const [x, y, w, h] of [[85,382,76,15], [245,330,92,18], [660,375,103,17], [790,310,64,15]]) {
+            roundedRect(x, y, w, h, 7, "#756b59");
+            roundedRect(x+4, y-3, w-8, h-7, 5, "#a89a76");
+          }
+        } else if (theme === "mushroom") {
+          function mushroom(x, scale, cap) {
+            const stemY = floorY - 5, stemW = 17 * scale;
+            roundedRect(x-stemW/2, stemY-43*scale, stemW, 45*scale, 7*scale, "#f1dfbd");
+            ctx.fillStyle = cap; ctx.beginPath();
+            ctx.moveTo(x-31*scale, stemY-39*scale);
+            ctx.quadraticCurveTo(x-27*scale, stemY-76*scale, x, stemY-77*scale);
+            ctx.quadraticCurveTo(x+27*scale, stemY-76*scale, x+31*scale, stemY-39*scale);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#fff4d8";
+            for (const [dx, dy, r] of [[-13,-58,4], [8,-63,5], [19,-48,3]]) {
+              ctx.beginPath(); ctx.arc(x+dx*scale, stemY+dy*scale, r*scale, 0, Math.PI*2); ctx.fill();
+            }
+          }
+          mushroom(120, 1.15, "#dc6671");
+          mushroom(300, .8, "#e9a94f");
+          mushroom(805, 1.3, "#cf5e78");
+        } else if (theme === "water") {
+          ctx.fillStyle = "#c2ffff55";
+          for (const [x, y, r] of [[88,120,7], [260,222,4], [685,123,6], [854,284,8], [530,270,4]]) {
+            ctx.beginPath(); ctx.arc(x, y + Math.sin(frame*.025+x)*5, r, 0, Math.PI*2); ctx.fill();
+          }
+          ctx.strokeStyle = "#b9fff766"; ctx.lineWidth = 3;
+          for (let y = 110; y < 300; y += 65) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.quadraticCurveTo(W/2, y-18, W, y); ctx.stroke();
+          }
+        } else if (theme === "lava") {
+          ctx.fillStyle = "#ff8c4566";
+          ctx.beginPath(); ctx.arc(770, 150, 88, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = "#322637";
+          for (let x = -30; x < W; x += 190) {
+            ctx.beginPath(); ctx.moveTo(x, floorY); ctx.lineTo(x+85, 280); ctx.lineTo(x+178, floorY); ctx.fill();
+          }
+          ctx.fillStyle = "#ffb14d";
+          for (let i = 0; i < 16; i++) {
+            const x = (i*83+27)%W, y = 175+(i*47)%180;
+            ctx.globalAlpha = .35 + (i%3)*.2; ctx.fillRect(x, y, 3, 5);
+          }
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = palette.ground; ctx.fillRect(0, floorY, W, H-floorY);
+        ctx.fillStyle = palette.top; ctx.fillRect(0, floorY, W, 18);
+        if (theme === "water") {
+          ctx.fillStyle = "#b7fff0";
+          for (let x = 18; x < W; x += 52) {
+            ctx.beginPath(); ctx.ellipse(x, floorY+22+(x%3)*5, 3, 7, 0, 0, Math.PI*2); ctx.fill();
+          }
+        } else if (theme === "lava") {
+          ctx.strokeStyle = palette.detail; ctx.lineWidth = 3;
+          for (let x = 38; x < W; x += 118) {
+            ctx.beginPath(); ctx.moveTo(x, floorY+18); ctx.lineTo(x+10, floorY+32); ctx.lineTo(x-4, floorY+44);
+            ctx.lineTo(x+14, floorY+60); ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = palette.detail;
+          for (let x = 15; x < W; x += 50) ctx.fillRect(x, floorY+30+((x/50)%2)*10, 22, 7);
+        }
+        roundedRect(398, 350, 164, 18, 8, palette.top);
+        roundedRect(402, 356, 156, 8, 4, palette.ground);
+      }
+      function drawZip() {
+        if (invulnerable && Math.floor(frame / 5) % 2 === 0) return;
+        const hero = currentHero();
+        const bob = player.grounded ? Math.sin(frame * .11) * 1.5 : 0;
+        ctx.save(); ctx.translate(player.x, player.y + bob); ctx.scale(player.face, 1);
+        if (hero.id === "cinder") ctx.scale(1.18, 1.08);
+        if (hero.id === "rex") ctx.scale(1.08, 1.08);
+        const coat = ctx.createLinearGradient(-18, -30, 20, 20);
+        coat.addColorStop(0, "#ffffff"); coat.addColorStop(.16, hero.color);
+        coat.addColorStop(.72, hero.color); coat.addColorStop(1, hero.accent);
+        const skin = ctx.createLinearGradient(-4, -12, 14, 14);
+        skin.addColorStop(0, "#fff0d6"); skin.addColorStop(1, "#d5a77c");
+        ctx.shadowColor = "#101b2c88"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 7;
+        ctx.fillStyle = "#17223666"; ctx.beginPath(); ctx.ellipse(0, 0, 26, 7, 0, 0, Math.PI*2); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        if (hero.id === "mica") {
+          const flap = Math.sin(frame * .22) * .12;
+          ctx.globalAlpha = .68;
+          ctx.fillStyle = hero.color;
+          ctx.beginPath(); ctx.ellipse(-23, -17, 18, 12, -.55-flap, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(20, -17, 18, 12, .55+flap, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(-20, -1, 12, 8, .45, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(18, -1, 12, 8, -.45, 0, Math.PI*2); ctx.fill();
+          ctx.strokeStyle = "#e7dfff"; ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-35, -20); ctx.quadraticCurveTo(-22, -9, -12, -13);
+          ctx.moveTo(32, -20); ctx.quadraticCurveTo(20, -9, 11, -13);
+          ctx.moveTo(-27, -3); ctx.quadraticCurveTo(-20, 2, -13, -2);
+          ctx.moveTo(25, -3); ctx.quadraticCurveTo(18, 2, 11, -2); ctx.stroke();
+          ctx.fillStyle = "#ffe09b"; ctx.beginPath();
+          ctx.arc(-25, -18, 3.5, 0, Math.PI*2); ctx.arc(22, -18, 3.5, 0, Math.PI*2); ctx.fill();
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.fillStyle = coat;
+          ctx.beginPath();
+          ctx.moveTo(-8, -15);
+          if (hero.id === "cinder") {
+            ctx.lineTo(-26, -35); ctx.lineTo(-19, -11); ctx.lineTo(-33, -24); ctx.lineTo(-21, -2);
+          } else {
+            ctx.quadraticCurveTo(-21, -36, -18, -48);
+            ctx.quadraticCurveTo(-7, -47, -8, -28);
+            ctx.quadraticCurveTo(-1, -45, 7, -51);
+            ctx.quadraticCurveTo(15, -29, 8, -14);
+          }
+          ctx.closePath(); ctx.fill();
+        }
+
+        ctx.fillStyle = coat;
+        ctx.beginPath(); ctx.ellipse(-1, 0, 18, 23, -.12, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(7, 7, 11, 8, -.12, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(3, -18, 17, 17, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(14, -12, 9, 6, .05, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = hero.accent;
+        ctx.beginPath(); ctx.ellipse(-17, -1, 6, 12, -.35, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(15, 2, 5, 10, .45, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#f5f2e9";
+        ctx.beginPath(); ctx.ellipse(-20, 3, 5, 4, -.35, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(18, 7, 4, 4, .45, 0, Math.PI*2); ctx.fill();
+
+        if (hero.id === "rex") {
+          ctx.fillStyle = "#ffd168";
+          ctx.beginPath(); ctx.moveTo(-12, -29); ctx.lineTo(-21, -43); ctx.lineTo(-4, -34); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(0, -31); ctx.lineTo(8, -46); ctx.lineTo(11, -30); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "#ffe39b"; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(-10, 2); ctx.lineTo(10, 2); ctx.stroke();
+        } else if (hero.id === "cinder") {
+          ctx.fillStyle = hero.accent;
+          ctx.beginPath(); ctx.moveTo(-11, -30); ctx.lineTo(-18, -47); ctx.lineTo(-4, -35); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(0, -32); ctx.lineTo(5, -50); ctx.lineTo(10, -33); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#f5bd63";
+          ctx.beginPath(); ctx.ellipse(-10, -1, 8, 13, -.5, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(-5, 4, 8, 12, -.5, 0, Math.PI*2); ctx.fill();
+          ctx.strokeStyle = "#ffe0a3"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(-3, 0, 14, -.9, .8); ctx.stroke();
+          ctx.fillStyle = "#805344"; ctx.beginPath(); ctx.ellipse(7, 6, 5, 3, -.2, 0, Math.PI*2); ctx.fill();
+        } else if (hero.id === "zip") {
+          ctx.strokeStyle = "#f4d36a"; ctx.lineWidth = 5; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-13, 9); ctx.quadraticCurveTo(-34, 17, -31, -1); ctx.stroke();
+          ctx.strokeStyle = "#fff1a7"; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(-13, 8); ctx.quadraticCurveTo(-30, 14, -29, 2); ctx.stroke();
+          ctx.fillStyle = "#f4d36a"; ctx.beginPath(); ctx.moveTo(-9, 1); ctx.lineTo(-19, 8); ctx.lineTo(-10, 11); ctx.closePath(); ctx.fill();
+        } else {
+          ctx.fillStyle = "#d9d3ff"; ctx.lineWidth = 1.7;
+          ctx.beginPath(); ctx.moveTo(1, -32); ctx.quadraticCurveTo(-3, -43, -9, -42);
+          ctx.moveTo(5, -32); ctx.quadraticCurveTo(10, -43, 15, -40); ctx.stroke();
+          ctx.beginPath(); ctx.arc(-9, -42, 2, 0, Math.PI*2); ctx.arc(15, -40, 2, 0, Math.PI*2); ctx.fill();
+        }
+
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(7, -23, 5, 7, -.1, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#152039"; ctx.beginPath(); ctx.ellipse(9, -22, 2, 3.5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(9.5, -23.5, 1, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = "#6e423b"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(9, -5); ctx.quadraticCurveTo(14, -3, 17, -6); ctx.stroke();
+
+        ctx.fillStyle = "#f5f2e9"; roundedRect(-13, 15, 13, 7, 3, "#f5f2e9"); roundedRect(5, 15, 13, 7, 3, "#f5f2e9");
+        ctx.fillStyle = hero.accent; roundedRect(-13, 20, 15, 6, 3, hero.accent); roundedRect(4, 20, 15, 6, 3, hero.accent);
+        ctx.fillStyle = "#ffffff99"; ctx.fillRect(-10, 21, 7, 1.5); ctx.fillRect(7, 21, 7, 1.5);
+        ctx.restore();
+        if (attackCooldown > 15) {
+          const glow = ctx.createRadialGradient(player.x + player.face*24, player.y, 3, player.x + player.face*24, player.y, 42);
+          glow.addColorStop(0, "#e8ffffaa"); glow.addColorStop(1, "#d8fbff00");
+          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(player.x + player.face*24, player.y, 42, 0, Math.PI*2); ctx.fill();
+          ctx.strokeStyle = "#e7fbff"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(player.x + player.face*28, player.y-1, 25, -1.1, 1.1); ctx.stroke();
+        }
+        if (player.superFlash > 0) {
+          ctx.strokeStyle = `rgba(208, 164, 255, ${player.superFlash / 18})`;
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(player.x, player.y, 36 + (18-player.superFlash)*5, 0, Math.PI*2); ctx.stroke();
+        }
+      }
+      function drawBoss() {
+        const metal = ctx.createLinearGradient(boss.x-55, floorY-125, boss.x+55, floorY-12);
+        metal.addColorStop(0, boss.flash ? "#fff6b8" : "#b9c9d9");
+        metal.addColorStop(.35, boss.flash ? "#fff6b8" : "#657b94");
+        metal.addColorStop(1, boss.flash ? "#fff6b8" : "#26384f");
+        const core = ctx.createRadialGradient(boss.x, floorY-66, 3, boss.x, floorY-66, 34);
+        core.addColorStop(0, "#fff6b8"); core.addColorStop(.25, "#ffb94e"); core.addColorStop(1, "#9d3d35");
+        ctx.save();
+        ctx.shadowColor = "#17203399"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 9;
+        ctx.fillStyle = "#14213788"; ctx.beginPath(); ctx.ellipse(boss.x, floorY-4, 69, 12, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = metal;
+        ctx.beginPath(); ctx.moveTo(boss.x-38, floorY-96); ctx.lineTo(boss.x-56, floorY-58);
+        ctx.lineTo(boss.x-45, floorY-23); ctx.lineTo(boss.x+45, floorY-23);
+        ctx.lineTo(boss.x+56, floorY-58); ctx.lineTo(boss.x+38, floorY-96); ctx.closePath(); ctx.fill();
+        roundedRect(boss.x-54, floorY-74, 108, 24, 8, "#34465b");
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.fillStyle = metal;
+        ctx.beginPath(); ctx.moveTo(boss.x-37, floorY-103); ctx.lineTo(boss.x-29, floorY-132);
+        ctx.lineTo(boss.x+27, floorY-132); ctx.lineTo(boss.x+39, floorY-103);
+        ctx.lineTo(boss.x+29, floorY-82); ctx.lineTo(boss.x-29, floorY-82); ctx.closePath(); ctx.fill();
+        roundedRect(boss.x-20, floorY-121, 40, 9, 4, "#17263c");
+        ctx.shadowColor = "#ff573d"; ctx.shadowBlur = 13;
+        ctx.fillStyle = "#ff684f"; ctx.beginPath(); ctx.ellipse(boss.x+7, floorY-116, 5, 3, 0, 0, Math.PI*2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = core; ctx.beginPath(); ctx.arc(boss.x, floorY-62, 21, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = "#e3eaf0"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(boss.x, floorY-62, 25, .2, 2.9); ctx.stroke();
+        ctx.fillStyle = "#d6e0e9";
+        for (const side of [-1, 1]) {
+          ctx.beginPath(); ctx.arc(boss.x+side*42, floorY-63, 3, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.arc(boss.x+side*25, floorY-37, 2, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.restore();
+      }
+      function drawRemotePlayers() {
+        for (const other of remotePlayers.values()) {
+          const hero = heroes.find(item => item.id === other.heroId) || heroes[0];
+          ctx.save();
+          ctx.translate(other.x, other.y);
+          ctx.fillStyle = "#10182c66"; ctx.beginPath(); ctx.ellipse(0, 3, 23, 7, 0, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = hero.color; ctx.beginPath(); ctx.ellipse(0, -4, 17, 22, 0, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(5, -24, 5, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = "#17213c"; ctx.beginPath(); ctx.arc(7, -24, 2, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "center";
+          ctx.fillText(other.name, 0, -36);
+          ctx.restore();
+        }
+      }
+      function drawHud() {
+        roundedRect(22, 18, 245, 94, 12, "#18233bdd");
+        ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui"; ctx.fillText(`${currentHero().name} · ${getLevel(levelIndex).name}`, 38, 44);
+        ctx.font = "20px system-ui";
+        for (let i = 0; i < player.maxHp; i++) { ctx.fillStyle = i < player.hp ? "#61e1f4" : "#59667b"; ctx.fillText("♥", 38+i* thirty(), 73); }
+        if (currentHero().id === "mica") {
+          const cooldownSeconds = Math.ceil(Math.max(0, player.superReadyAt - performance.now()) / 1000);
+          ctx.fillStyle = cooldownSeconds === 0 ? "#d9c3ff" : "#b3bfd0";
+          ctx.font = "bold 13px system-ui";
+          ctx.fillText(cooldownSeconds === 0 ? "SUPER: KLAAR" : `SUPER: ${cooldownSeconds}s`, 38, 101);
+        }
+        roundedRect(W-300, 18, 278, 94, 12, "#18233bdd");
+        const currentLevel = getLevel(levelIndex);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 14px system-ui";
+        ctx.fillText(`WERELD ${currentLevel.worldNumber}/${WORLD_COUNT} · LEVEL ${currentLevel.worldLevel}/${LEVELS_PER_WORLD}`, W-282, 43);
+        ctx.font = "bold 12px system-ui"; ctx.fillText(`${getLevel(levelIndex).bossName}: ${boss.hp}/${boss.maxHp} LEVENS`, W-282, 64);
+        roundedRect(W-282, 72, 242, 14, 7, "#414d63");
+        roundedRect(W-282, 72, 242 * boss.hp / boss.maxHp, 14, 7, "#ff6961");
+      }
+      function thirty() { return 36; }
+      function drawOverlay() {
+        if (state === "ready" || state === "stage-won" || state === "won" || state === "lost") {
+          ctx.fillStyle = "#111a2c99"; ctx.fillRect(0, 0, W, H);
+          ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+          ctx.font = "800 42px system-ui";
+          const title = state === "ready" ? `KLAAR VOOR ${getLevel(levelIndex).name.toUpperCase()}?` :
+            state === "stage-won" ? `${getLevel(levelIndex).bossName.toUpperCase()} VERSLAGEN!` : state === "won" ? "ALLE LEVELS GEHAALD!" : "GEEN ENERGIE MEER";
+          ctx.fillText(title, W/2, 220);
+          ctx.font = "20px system-ui";
+          const sub = state === "ready" ? "Druk op Enter of aanval om te beginnen" :
+            state === "stage-won" ? `Je verdiende ${getLevel(levelIndex).reward} munten!` :
+            state === "won" ? "Alle bazen zijn verslagen. Goed gedaan!" : "Druk op Enter om opnieuw te proberen";
+          ctx.fillText(sub, W/2, 260);
+          ctx.textAlign = "start";
+        }
+      }
+      function render() {
+        drawBackground(); drawBoss(); drawRemotePlayers(); drawZip();
+        for (const s of shots) { ctx.fillStyle = "#ff7167"; ctx.beginPath(); ctx.arc(s.x, s.y, 10, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle="#ffe6a3"; ctx.lineWidth=3; ctx.stroke(); }
+        for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 24); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 5, 5); }
+        ctx.globalAlpha = 1; drawHud(); drawOverlay();
+      }
+      function loop() { update(); render(); requestAnimationFrame(loop); }
+      resetStage(); loop();
+    })();
+  </script>
+</body>
+</html>

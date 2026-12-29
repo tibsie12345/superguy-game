@@ -655,19 +655,22 @@
       }
       function drawLevelItems() {
         for (const platform of platforms) {
-          roundedRect(platform.x, platform.y, platform.width, 15, 6, "#704c32");
-          roundedRect(platform.x, platform.y, platform.width, 8, 4, "#d5a755");
-          roundedRect(platform.x + 7, platform.y + 9, platform.width - 14, 3, 2, "#f3d48b");
+          roundedRect(platform.x, platform.y, platform.width, 20, 7, "#51351e");
+          roundedRect(platform.x, platform.y, platform.width, 10, 5, "#4bd36b");
+          roundedRect(platform.x + 7, platform.y + 12, platform.width - 14, 4, 2, "#f3d978");
         }
         for (const coin of coins) {
-          const coinWidth = 6 + Math.abs(Math.cos(frame * .08)) * 5;
+          const coinWidth = 10 + Math.abs(Math.cos(frame * .08)) * 5;
           const coinY = coin.y + Math.sin(frame * .08 + coin.x) * 3;
+          ctx.shadowColor = "#ffcf3f";
+          ctx.shadowBlur = 14;
           ctx.fillStyle = "#9c6213";
-          ctx.beginPath(); ctx.ellipse(coin.x, coinY, coinWidth + 2, 13, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#ffd747";
-          ctx.beginPath(); ctx.ellipse(coin.x, coinY, coinWidth, 11, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(coin.x, coinY, coinWidth + 3, 17, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffe04b";
+          ctx.beginPath(); ctx.ellipse(coin.x, coinY, coinWidth, 14, 0, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = "#fff2a1"; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.ellipse(coin.x, coinY, Math.max(2, coinWidth - 3), 7, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(coin.x, coinY, Math.max(3, coinWidth - 4), 9, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.shadowBlur = 0;
         }
       }
       function drawBackground() {
@@ -956,14 +959,14 @@
       function thirty() { return 36; }
       function drawOverlay() {
         if (state === "ready" || state === "stage-won" || state === "won" || state === "lost") {
-          ctx.fillStyle = "#111a2c99"; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = "#111a2c55"; ctx.fillRect(0, 0, W, H);
           ctx.textAlign = "center"; ctx.fillStyle = "#fff";
           ctx.font = "800 42px system-ui";
           const title = state === "ready" ? `KLAAR VOOR ${getLevel(levelIndex).name.toUpperCase()}?` :
             state === "stage-won" ? `${getLevel(levelIndex).bossName.toUpperCase()} VERSLAGEN!` : state === "won" ? "ALLE LEVELS GEHAALD!" : "GEEN ENERGIE MEER";
           ctx.fillText(title, W/2, 220);
           ctx.font = "20px system-ui";
-          const sub = state === "ready" ? "Druk op Enter of aanval om te beginnen" :
+          const sub = state === "ready" ? "Druk Enter om te beginnen · spring op de groene platforms en pak de gouden munten!" :
             state === "stage-won" ? `Je verdiende ${getLevel(levelIndex).reward} munten!` :
             state === "won" ? "Alle bazen zijn verslagen. Goed gedaan!" : "Druk op Enter om opnieuw te proberen";
           ctx.fillText(sub, W/2, 260);

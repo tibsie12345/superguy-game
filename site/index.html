@@ -21,6 +21,12 @@
     .roster { margin-top: 14px; padding: 14px; border: 1px solid #6c8cbd; border-radius: 12px; background: #18233bdd; }
     .roster h2 { margin: 0 0 8px; font-size: 1.1rem; }
     .roster p { margin: 0 0 10px; }
+    .new-year-event {
+      margin: 10px 0 14px; padding: 10px 12px; border: 1px solid #ffd45c;
+      border-radius: 10px; background: #4a315fdd; color: #fff8d8;
+      font-weight: 700;
+    }
+    .new-year-event[hidden] { display: none; }
     .online { margin-top: 14px; padding: 14px; border: 1px solid #6c8cbd; border-radius: 12px; background: #18233bdd; }
     .online[hidden] { display: none; }
     .online h2, .online h3 { margin: 0 0 8px; }
@@ -40,6 +46,8 @@
     }
     .heroes button.selected { background: #ffe15a; color: #18213a; }
     .heroes button:disabled { opacity: .6; cursor: not-allowed; }
+    .hero-card { display: grid; gap: 6px; }
+    .hero-card .hat-button { position: static; transform: none; padding: 6px 8px; font-size: .78rem; }
     button {
       position: absolute; left: 50%; top: 57%; transform: translate(-50%, -50%);
       border: 0; border-radius: 8px; padding: 12px 22px; background: #ffe15a;
@@ -52,6 +60,7 @@
   <main>
     <h1>SuperGuy</h1>
     <p>Help Tibsie door 100 levels, verdeeld over vijf werelden, en versla de bazen!</p>
+    <p id="newYearEvent" class="new-year-event"></p>
     <div class="frame">
       <canvas id="game" width="960" height="540" aria-label="SuperGuy game"></canvas>
       <button id="restart" hidden>Volgende level</button>
@@ -136,8 +145,32 @@
       }
       let player, boss, shots, particles, frame, state, attackCooldown, invulnerable;
       let levelIndex = 0, selectedHero = "zip", bank = 0, unlocked = ["zip"];
+      let ownedHats = [];
       let jumpPressed = false;
       let onlineLobby = null, eventSource = null, remotePlayers = new Map(), lastPositionSent = 0;
+      const NEW_YEAR_EVENT_START = new Date("2026-12-29T00:00:00+01:00").getTime();
+      const NEW_YEAR_EVENT_END = new Date("2027-01-05T23:59:59+01:00").getTime();
+      const newYearEventElement = document.querySelector("#newYearEvent");
+
+      function isNewYearEventActive() {
+        const now = Date.now();
+        return now >= NEW_YEAR_EVENT_START && now <= NEW_YEAR_EVENT_END;
+      }
+
+      function updateNewYearEvent() {
+        if (!isNewYearEventActive()) {
+          newYearEventElement.hidden = true;
+          return;
+        }
+        newYearEventElement.hidden = false;
+        const remaining = NEW_YEAR_EVENT_END - Date.now();
+        const days = Math.max(0, Math.floor(remaining / 86400000));
+        const hours = Math.max(0, Math.floor((remaining % 86400000) / 3600000));
+        const minutes = Math.max(0, Math.floor((remaining % 3600000) / 60000));
+        newYearEventElement.textContent = `Nieuwjaar-event actief! ${days}d ${hours}u ${minutes}m resterend · Kerstmuts: 15 munten`;
+      }
+      updateNewYearEvent();
+      window.setInterval(updateNewYearEvent, 60000);
 
       try {
         const saved = JSON.parse(localStorage.getItem("skybolt-save") || "{}");
@@ -145,6 +178,9 @@
         if (Array.isArray(saved.unlocked)) {
           const savedHeroes = saved.unlocked.map(id => id === "pip" ? "rex" : id);
           unlocked = [...new Set(["zip", ...savedHeroes.filter(id => heroes.some(h => h.id === id))])];
+        }
+        if (Array.isArray(saved.ownedHats)) {
+          ownedHats = [...new Set(saved.ownedHats.filter(id => heroes.some(hero => hero.id === id)))];
         }
         const savedSelection = saved.selectedHero === "pip" ? "rex" : saved.selectedHero;
         if (unlocked.includes(savedSelection)) selectedHero = savedSelection;
@@ -154,7 +190,7 @@
 
       function saveProgress() {
         try {
-          localStorage.setItem("skybolt-save", JSON.stringify({ bank, unlocked, selectedHero }));
+          localStorage.setItem("skybolt-save", JSON.stringify({ bank, unlocked, ownedHats, selectedHero }));
         } catch (error) {
           rosterMessage.textContent = "Voortgang kon niet worden opgeslagen in deze browser.";
           console.error("Voortgang opslaan is mislukt.", error);
@@ -166,6 +202,8 @@
         heroBio.textContent = currentHero().bio;
         heroesElement.replaceChildren();
         for (const hero of heroes) {
+          const card = document.createElement("div");
+          card.className = "hero-card";
           const button = document.createElement("button");
           const isUnlocked = unlocked.includes(hero.id);
           const availability = isUnlocked ? (hero.id === "zip" ? "gratis" : "vrijgespeeld") : `${hero.price} munten`;
@@ -191,7 +229,25 @@
             rosterMessage.textContent = message;
             renderRoster();
           });
-          heroesElement.append(button);
+          card.append(button);
+
+          if (isUnlocked) {
+            const hatButton = document.createElement("button");
+            const ownsHat = ownedHats.includes(hero.id);
+            hatButton.className = "hat-button";
+            hatButton.textContent = ownsHat ? "Kerstmuts gekocht" : "Kerstmuts · 15 munten";
+            hatButton.disabled = ownsHat || bank < 15 || state === "playing" || !isNewYearEventActive();
+            hatButton.addEventListener("click", () => {
+              if (ownsHat || bank < 15 || state === "playing" || !isNewYearEventActive()) return;
+              bank -= 15;
+              ownedHats.push(hero.id);
+              saveProgress();
+              rosterMessage.textContent = `${hero.name} heeft nu een kerstmuts gekocht!`;
+              renderRoster();
+            });
+            card.append(hatButton);
+          }
+          heroesElement.append(card);
         }
       }
 
@@ -427,6 +483,7 @@
           const reward = getLevel(levelIndex).reward;
           bank += reward;
           rosterMessage.textContent = `Level gehaald! Je kreeg ${reward} munten.`;
+          if (isNewYearEventActive()) launchNewYearFireworks();
           saveProgress();
         }
         restartButton.textContent = result === "stage-won" ? "Volgende level" : "Opnieuw spelen";
@@ -436,7 +493,26 @@
       function burst(x, y, color, count) {
         for (let i = 0; i < count; i++) {
           const a = Math.random() * Math.PI * 2, speed = 1 + Math.random() * 4;
-          particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 24, color });
+          particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 24, maxLife: 24, color });
+        }
+      }
+      function launchNewYearFireworks() {
+        const colors = ["#ffef75", "#ff6f91", "#63d6ff", "#a8ff78", "#d59cff"];
+        for (let i = 0; i < 5; i++) {
+          const x = 170 + i * 155 + Math.random() * 50;
+          const y = 170 + Math.random() * 120;
+          for (let j = 0; j < 24; j++) {
+            const angle = (j / 24) * Math.PI * 2;
+            const speed = 2.5 + Math.random() * 2.5;
+            particles.push({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 70,
+              maxLife: 70,
+              color: colors[(i + j) % colors.length]
+            });
+          }
         }
       }
 
@@ -716,6 +792,15 @@
         ctx.fillStyle = "#f5f2e9"; roundedRect(-13, 15, 13, 7, 3, "#f5f2e9"); roundedRect(5, 15, 13, 7, 3, "#f5f2e9");
         ctx.fillStyle = hero.accent; roundedRect(-13, 20, 15, 6, 3, hero.accent); roundedRect(4, 20, 15, 6, 3, hero.accent);
         ctx.fillStyle = "#ffffff99"; ctx.fillRect(-10, 21, 7, 1.5); ctx.fillRect(7, 21, 7, 1.5);
+        if (ownedHats.includes(hero.id)) {
+          ctx.fillStyle = "#e84d57";
+          ctx.beginPath();
+          ctx.moveTo(-20, -31); ctx.quadraticCurveTo(-12, -55, 2, -49);
+          ctx.quadraticCurveTo(16, -61, 21, -34); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.ellipse(-20, -31, 7, 4, -.15, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.arc(21, -34, 6, 0, Math.PI*2); ctx.fill();
+        }
         ctx.restore();
         if (attackCooldown > 15) {
           const glow = ctx.createRadialGradient(player.x + player.face*24, player.y, 3, player.x + player.face*24, player.y, 42);
@@ -816,7 +901,7 @@
       function render() {
         drawBackground(); drawBoss(); drawRemotePlayers(); drawZip();
         for (const s of shots) { ctx.fillStyle = "#ff7167"; ctx.beginPath(); ctx.arc(s.x, s.y, 10, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle="#ffe6a3"; ctx.lineWidth=3; ctx.stroke(); }
-        for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 24); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 5, 5); }
+        for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / (p.maxLife || 24)); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 5, 5); }
         ctx.globalAlpha = 1; drawHud(); drawOverlay();
       }
       function loop() { update(); render(); requestAnimationFrame(loop); }

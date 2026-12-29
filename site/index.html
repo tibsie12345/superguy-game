@@ -78,7 +78,7 @@
       <canvas id="game" width="960" height="540" aria-label="SuperGuy game"></canvas>
       <button id="restart" hidden>Volgende level</button>
     </div>
-    <p class="hint"><strong>Besturing:</strong> A/D of ←/→ bewegen · W/↑/Spatie springen · J of X aanvallen · K superaanval (Ohio en Rex) · houd springen vast om met Rex te vliegen · spring op platforms en pak munten</p>
+    <p class="hint"><strong>Besturing:</strong> A/D of ←/→ bewegen · W/↑/Spatie springen · J of X aanvallen · K superaanval (Ohio en Rex) · houd springen vast om met Rex te vliegen · pak munten voor extra munten</p>
     <section class="roster">
       <h2>Helden &amp; munten</h2>
       <p id="wallet"></p>
@@ -158,11 +158,6 @@
         };
       }
       let player, boss, shots, particles, coins, levelCoinsCollected, levelCoinsTotal, frame, state, attackCooldown, invulnerable;
-      const platforms = [
-        { x: 235, y: 355, width: 140 },
-        { x: 430, y: 280, width: 140 },
-        { x: 630, y: 355, width: 140 }
-      ];
       let levelIndex = 0, selectedHero = "zip", bank = 0, unlocked = ["zip"];
       let ownedHats = [];
       let jumpPressed = false;
@@ -490,9 +485,9 @@
         boss = { x: 735, y: floorY - 76, hp: level.hp, maxHp: level.hp, timer: 65, flash: 0 };
         coins = [
           { x: 190, y: floorY - 48, value: 1 },
-          { x: 305, y: 326, value: 1 },
-          { x: 500, y: 251, value: 1 },
-          { x: 695, y: 326, value: 1 },
+          { x: 350, y: floorY - 48, value: 1 },
+          { x: 520, y: floorY - 48, value: 1 },
+          { x: 690, y: floorY - 48, value: 1 },
           { x: 865, y: floorY - 48, value: 1 }
         ];
         levelCoinsCollected = 0;
@@ -612,7 +607,6 @@
           const left = keys.has("a") || keys.has("arrowleft");
           const right = keys.has("d") || keys.has("arrowright");
           const jump = keys.has("w") || keys.has("arrowup") || keys.has(" ");
-          const previousBottom = player.y + 38;
           player.vx = (right - left) * hero.speed;
           if (player.vx) player.face = Math.sign(player.vx);
           if (jumpPressed && player.jumpsLeft > 0) {
@@ -621,27 +615,10 @@
             player.jumpsLeft--;
           }
           player.x = Math.max(28, Math.min(W - 28, player.x + player.vx));
-          if (player.grounded && player.y + 38 < floorY - 1 &&
-              !platforms.some(platform => Math.abs(player.y + 38 - platform.y) < 2 &&
-                player.x + 18 > platform.x && player.x - 18 < platform.x + platform.width)) {
-            player.grounded = false;
-          }
           if (hero.id === "rex" && jump && !player.grounded) player.vy = Math.max(-3.2, player.vy - .3);
           else player.vy += .52;
           player.y += player.vy;
           if (player.y < 62) { player.y = 62; player.vy = 0; }
-          if (player.vy >= 0) {
-            const landedPlatform = platforms
-              .filter(platform => previousBottom <= platform.y && player.y + 38 >= platform.y &&
-                player.x + 18 > platform.x && player.x - 18 < platform.x + platform.width)
-              .sort((a, b) => a.y - b.y)[0];
-            if (landedPlatform) {
-              player.y = landedPlatform.y - 38;
-              player.vy = 0;
-              player.grounded = true;
-              player.jumpsLeft = ["cinder", "rex"].includes(hero.id) ? 2 : 1;
-            }
-          }
           if (player.y >= floorY - 38) {
             player.y = floorY - 38; player.vy = 0; player.grounded = true;
             player.jumpsLeft = ["cinder", "rex"].includes(hero.id) ? 2 : 1;
@@ -693,11 +670,6 @@
         ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
       }
       function drawLevelItems() {
-        for (const platform of platforms) {
-          roundedRect(platform.x, platform.y, platform.width, 20, 7, "#284a4a");
-          roundedRect(platform.x, platform.y, platform.width, 10, 5, "#43836e");
-          roundedRect(platform.x + 7, platform.y + 12, platform.width - 14, 4, 2, "#a2b58a");
-        }
         for (const coin of coins) {
           const coinWidth = 10 + Math.abs(Math.cos(frame * .08)) * 5;
           const coinY = coin.y + Math.sin(frame * .08 + coin.x) * 3;
@@ -803,8 +775,6 @@
           ctx.fillStyle = palette.detail;
           for (let x = 15; x < W; x += 50) ctx.fillRect(x, floorY+30+((x/50)%2)*10, 22, 7);
         }
-        roundedRect(398, 350, 164, 18, 8, palette.top);
-        roundedRect(402, 356, 156, 8, 4, palette.ground);
       }
       function drawZip() {
         if (invulnerable && Math.floor(frame / 5) % 2 === 0) return;
@@ -1009,7 +979,7 @@
             state === "stage-won" ? `${getLevel(levelIndex).bossName.toUpperCase()} VERSLAGEN!` : state === "won" ? "ALLE LEVELS GEHAALD!" : "GEEN ENERGIE MEER";
           ctx.fillText(title, W/2, 220);
           ctx.font = "20px system-ui";
-          const sub = state === "ready" ? "Druk Enter om te beginnen · spring op de groene platforms en pak de gouden munten!" :
+          const sub = state === "ready" ? "Druk Enter om te beginnen · verzamel de gouden munten voor extra munten!" :
             state === "stage-won" ? `Je verdiende ${getLevel(levelIndex).reward} munten!` :
             state === "won" ? "Alle bazen zijn verslagen. Goed gedaan!" : "Druk op Enter om opnieuw te proberen";
           ctx.fillText(sub, W/2, 260);

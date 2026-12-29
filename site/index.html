@@ -106,6 +106,7 @@
     (() => {
       "use strict";
       const ONLINE_ENABLED = false;
+      const APP_VERSION = "__SUPERGUY_VERSION__";
       const canvas = document.querySelector("#game");
       const ctx = canvas.getContext("2d");
       const restartButton = document.querySelector("#restart");
@@ -165,6 +166,7 @@
       let levelIndex = 0, selectedHero = "zip", bank = 0, unlocked = ["zip"];
       let ownedHats = [];
       let jumpPressed = false;
+      let updateCheckRunning = false, updateReloadScheduled = false;
       let onlineLobby = null, eventSource = null, remotePlayers = new Map(), lastPositionSent = 0;
       const NEW_YEAR_EVENT_START = new Date("2026-12-29T00:00:00+01:00").getTime();
       const NEW_YEAR_EVENT_END = new Date("2027-01-05T23:59:59+01:00").getTime();
@@ -207,6 +209,13 @@
       } catch (error) {
         console.warn("Opgeslagen voortgang kon niet worden gelezen; een nieuw spel wordt gestart.", error);
       }
+      try {
+        const savedLevel = Number(sessionStorage.getItem("superguy-update-level"));
+        if (Number.isInteger(savedLevel) && savedLevel >= 0 && savedLevel < TOTAL_LEVELS) levelIndex = savedLevel;
+        sessionStorage.removeItem("superguy-update-level");
+      } catch (error) {
+        console.warn("Het huidige level kon niet tijdelijk worden bewaard voor een update.", error);
+      }
 
       function saveProgress() {
         try {
@@ -214,6 +223,31 @@
         } catch (error) {
           rosterMessage.textContent = "Voortgang kon niet worden opgeslagen in deze browser.";
           console.error("Voortgang opslaan is mislukt.", error);
+        }
+      }
+      async function checkForGameUpdate() {
+        if (APP_VERSION === "__SUPERGUY_VERSION__" || !["http:", "https:"].includes(location.protocol) ||
+            updateCheckRunning || updateReloadScheduled || !["ready", "lost"].includes(state) ||
+            document.visibilityState === "hidden") return;
+        updateCheckRunning = true;
+        try {
+          const versionUrl = new URL("version.txt", location.href);
+          versionUrl.searchParams.set("check", String(Date.now()));
+          const response = await fetch(versionUrl, { cache: "no-store" });
+          if (!response.ok) throw new Error(`Versiecontrole mislukte (${response.status}).`);
+          const latestVersion = (await response.text()).trim();
+          if (!latestVersion) throw new Error("De server gaf geen versienummer terug.");
+          if (latestVersion !== APP_VERSION) {
+            sessionStorage.setItem("superguy-update-level", String(levelIndex));
+            updateReloadScheduled = true;
+            const updatedUrl = new URL(location.href);
+            updatedUrl.searchParams.set("v", latestVersion);
+            location.assign(updatedUrl.toString());
+          }
+        } catch (error) {
+          console.warn("Controleren op een nieuwe SuperGuy-versie is mislukt.", error);
+        } finally {
+          updateCheckRunning = false;
         }
       }
       function currentHero() { return heroes.find(h => h.id === selectedHero); }
@@ -990,6 +1024,10 @@
       }
       function loop() { update(); render(); requestAnimationFrame(loop); }
       resetStage(); loop();
+      if (APP_VERSION !== "__SUPERGUY_VERSION__" && ["http:", "https:"].includes(location.protocol)) {
+        checkForGameUpdate();
+        window.setInterval(checkForGameUpdate, 30000);
+      }
     })();
   </script>
 </body>

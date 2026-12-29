@@ -25,6 +25,10 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Stamp deployment version
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > site/version.txt
+          sed -i "s/__SUPERGUY_VERSION__/$GITHUB_SHA/g" site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

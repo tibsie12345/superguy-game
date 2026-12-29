@@ -154,7 +154,7 @@
           interval: Math.max(38, world.interval - Math.floor((worldLevel - 1) * .7))
         };
       }
-      let player, boss, shots, particles, coins, frame, state, attackCooldown, invulnerable;
+      let player, boss, shots, particles, coins, levelCoinsCollected, levelCoinsTotal, frame, state, attackCooldown, invulnerable;
       const platforms = [
         { x: 235, y: 355, width: 140 },
         { x: 430, y: 280, width: 140 },
@@ -459,6 +459,8 @@
           { x: 695, y: 326, value: 1 },
           { x: 865, y: floorY - 48, value: 1 }
         ];
+        levelCoinsCollected = 0;
+        levelCoinsTotal = coins.reduce((sum, coin) => sum + coin.value, 0);
         shots = []; particles = []; frame = 0; attackCooldown = 0; invulnerable = 0;
         state = "ready";
         restartButton.textContent = "Volgende level";
@@ -614,6 +616,7 @@
             coins = coins.filter(coin => !collected.has(coin));
             const reward = collectedCoins.reduce((sum, coin) => sum + coin.value, 0);
             bank += reward;
+            levelCoinsCollected += reward;
             rosterMessage.textContent = `Je pakte ${reward} extra ${reward === 1 ? "munt" : "munten"}!`;
             saveProgress();
             renderRoster();
@@ -948,13 +951,17 @@
           ctx.font = "bold 12px system-ui";
           ctx.fillText(cooldownSeconds === 0 ? "SUPER: KLAAR" : `SUPER: ${cooldownSeconds}s`, 38, 121);
         }
-        roundedRect(W-300, 18, 278, 94, 12, "#18233bdd");
+        roundedRect(W-300, 18, 278, 112, 12, "#18233bdd");
         const currentLevel = getLevel(levelIndex);
         ctx.fillStyle = "#fff"; ctx.font = "bold 14px system-ui";
         ctx.fillText(`WERELD ${currentLevel.worldNumber}/${WORLD_COUNT} · LEVEL ${currentLevel.worldLevel}/${LEVELS_PER_WORLD}`, W-282, 43);
         ctx.font = "bold 12px system-ui"; ctx.fillText(`${getLevel(levelIndex).bossName}: ${boss.hp}/${boss.maxHp} LEVENS`, W-282, 64);
         roundedRect(W-282, 72, 242, 14, 7, "#414d63");
         roundedRect(W-282, 72, 242 * boss.hp / boss.maxHp, 14, 7, "#ff6961");
+        ctx.fillStyle = "#ffe04b"; ctx.font = "bold 12px system-ui";
+        ctx.fillText(`MUNTEN: ${levelCoinsCollected}/${levelCoinsTotal}`, W-282, 98);
+        roundedRect(W-282, 105, 242, 12, 6, "#414d63");
+        if (levelCoinsTotal > 0) roundedRect(W-282, 105, 242 * levelCoinsCollected / levelCoinsTotal, 12, 6, "#ffd747");
       }
       function thirty() { return 36; }
       function drawOverlay() {

@@ -76,7 +76,7 @@
       <canvas id="game" width="960" height="540" aria-label="SuperGuy game"></canvas>
       <button id="restart" hidden>Volgende level</button>
     </div>
-    <p class="hint"><strong>Besturing:</strong> A/D of ←/→ bewegen · W/↑/Spatie springen · J of X aanvallen · K superaanval (Ohio en Rex) · houd springen vast om met Rex te vliegen</p>
+    <p class="hint"><strong>Besturing:</strong> A/D of ←/→ bewegen · W/↑/Spatie springen · J of X aanvallen · K superaanval (Ohio en Rex) · houd springen vast om met Rex te vliegen · spring op platforms en pak munten</p>
     <section class="roster">
       <h2>Helden &amp; munten</h2>
       <p id="wallet"></p>
@@ -154,7 +154,12 @@
           interval: Math.max(38, world.interval - Math.floor((worldLevel - 1) * .7))
         };
       }
-      let player, boss, shots, particles, frame, state, attackCooldown, invulnerable;
+      let player, boss, shots, particles, coins, frame, state, attackCooldown, invulnerable;
+      const platforms = [
+        { x: 235, y: 355, width: 140 },
+        { x: 430, y: 280, width: 140 },
+        { x: 630, y: 355, width: 140 }
+      ];
       let levelIndex = 0, selectedHero = "zip", bank = 0, unlocked = ["zip"];
       let ownedHats = [];
       let jumpPressed = false;
@@ -447,6 +452,13 @@
         const hero = currentHero();
         player = { x: 150, y: floorY - 38, vx: 0, vy: 0, face: 1, hp: hero.hp, maxHp: hero.hp, grounded: true, jumpsLeft: ["cinder", "rex"].includes(hero.id) ? 2 : 1, superReadyAt: 0, superFlash: 0 };
         boss = { x: 735, y: floorY - 76, hp: level.hp, maxHp: level.hp, timer: 65, flash: 0 };
+        coins = [
+          { x: 190, y: floorY - 48, value: 1 },
+          { x: 305, y: 326, value: 1 },
+          { x: 500, y: 251, value: 1 },
+          { x: 695, y: 326, value: 1 },
+          { x: 865, y: floorY - 48, value: 1 }
+        ];
         shots = []; particles = []; frame = 0; attackCooldown = 0; invulnerable = 0;
         state = "ready";
         restartButton.textContent = "Volgende level";
@@ -562,6 +574,7 @@
           const left = keys.has("a") || keys.has("arrowleft");
           const right = keys.has("d") || keys.has("arrowright");
           const jump = keys.has("w") || keys.has("arrowup") || keys.has(" ");
+          const previousBottom = player.y + 38;
           player.vx = (right - left) * hero.speed;
           if (player.vx) player.face = Math.sign(player.vx);
           if (jumpPressed && player.jumpsLeft > 0) {
@@ -570,13 +583,40 @@
             player.jumpsLeft--;
           }
           player.x = Math.max(28, Math.min(W - 28, player.x + player.vx));
+          if (player.grounded && player.y + 38 < floorY - 1 &&
+              !platforms.some(platform => Math.abs(player.y + 38 - platform.y) < 2 &&
+                player.x + 18 > platform.x && player.x - 18 < platform.x + platform.width)) {
+            player.grounded = false;
+          }
           if (hero.id === "rex" && jump && !player.grounded) player.vy = Math.max(-3.2, player.vy - .3);
           else player.vy += .52;
           player.y += player.vy;
           if (player.y < 62) { player.y = 62; player.vy = 0; }
+          if (player.vy >= 0) {
+            const landedPlatform = platforms
+              .filter(platform => previousBottom <= platform.y && player.y + 38 >= platform.y &&
+                player.x + 18 > platform.x && player.x - 18 < platform.x + platform.width)
+              .sort((a, b) => a.y - b.y)[0];
+            if (landedPlatform) {
+              player.y = landedPlatform.y - 38;
+              player.vy = 0;
+              player.grounded = true;
+              player.jumpsLeft = ["cinder", "rex"].includes(hero.id) ? 2 : 1;
+            }
+          }
           if (player.y >= floorY - 38) {
             player.y = floorY - 38; player.vy = 0; player.grounded = true;
             player.jumpsLeft = ["cinder", "rex"].includes(hero.id) ? 2 : 1;
+          }
+          const collectedCoins = coins.filter(coin => Math.hypot(coin.x - player.x, coin.y - (player.y + 10)) < 30);
+          if (collectedCoins.length) {
+            const collected = new Set(collectedCoins);
+            coins = coins.filter(coin => !collected.has(coin));
+            const reward = collectedCoins.reduce((sum, coin) => sum + coin.value, 0);
+            bank += reward;
+            rosterMessage.textContent = `Je pakte ${reward} extra ${reward === 1 ? "munt" : "munten"}!`;
+            saveProgress();
+            renderRoster();
           }
           if (attackCooldown > 0) attackCooldown--;
           if (player.superFlash > 0) player.superFlash--;
@@ -612,6 +652,23 @@
 
       function roundedRect(x, y, w, h, r, color) {
         ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+      }
+      function drawLevelItems() {
+        for (const platform of platforms) {
+          roundedRect(platform.x, platform.y, platform.width, 15, 6, "#704c32");
+          roundedRect(platform.x, platform.y, platform.width, 8, 4, "#d5a755");
+          roundedRect(platform.x + 7, platform.y + 9, platform.width - 14, 3, 2, "#f3d48b");
+        }
+        for (const coin of coins) {
+          const coinWidth = 6 + Math.abs(Math.cos(frame * .08)) * 5;
+          const coinY = coin.y + Math.sin(frame * .08 + coin.x) * 3;
+          ctx.fillStyle = "#9c6213";
+          ctx.beginPath(); ctx.ellipse(coin.x, coinY, coinWidth + 2, 13, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffd747";
+          ctx.beginPath(); ctx.ellipse(coin.x, coinY, coinWidth, 11, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fff2a1"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(coin.x, coinY, Math.max(2, coinWidth - 3), 7, 0, 0, Math.PI * 2); ctx.stroke();
+        }
       }
       function drawBackground() {
         const level = getLevel(levelIndex);
@@ -876,15 +933,17 @@
         }
       }
       function drawHud() {
-        roundedRect(22, 18, 245, 94, 12, "#18233bdd");
+        roundedRect(22, 18, 245, 116, 12, "#18233bdd");
         ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui"; ctx.fillText(`${currentHero().name} · ${getLevel(levelIndex).name}`, 38, 44);
         ctx.font = "20px system-ui";
         for (let i = 0; i < player.maxHp; i++) { ctx.fillStyle = i < player.hp ? "#61e1f4" : "#59667b"; ctx.fillText("♥", 38+i* thirty(), 73); }
-        if (currentHero().id === "mica") {
+        ctx.fillStyle = "#ffd747"; ctx.font = "bold 14px system-ui";
+        ctx.fillText(`● ${bank} MUNTEN`, 38, 99);
+        if (["mica", "rex"].includes(currentHero().id)) {
           const cooldownSeconds = Math.ceil(Math.max(0, player.superReadyAt - performance.now()) / 1000);
           ctx.fillStyle = cooldownSeconds === 0 ? "#d9c3ff" : "#b3bfd0";
-          ctx.font = "bold 13px system-ui";
-          ctx.fillText(cooldownSeconds === 0 ? "SUPER: KLAAR" : `SUPER: ${cooldownSeconds}s`, 38, 101);
+          ctx.font = "bold 12px system-ui";
+          ctx.fillText(cooldownSeconds === 0 ? "SUPER: KLAAR" : `SUPER: ${cooldownSeconds}s`, 38, 121);
         }
         roundedRect(W-300, 18, 278, 94, 12, "#18233bdd");
         const currentLevel = getLevel(levelIndex);
@@ -912,7 +971,7 @@
         }
       }
       function render() {
-        drawBackground(); drawBoss(); drawRemotePlayers(); drawZip();
+        drawBackground(); drawLevelItems(); drawBoss(); drawRemotePlayers(); drawZip();
         for (const s of shots) { ctx.fillStyle = "#ff7167"; ctx.beginPath(); ctx.arc(s.x, s.y, 10, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle="#ffe6a3"; ctx.lineWidth=3; ctx.stroke(); }
         for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / (p.maxLife || 24)); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 5, 5); }
         ctx.globalAlpha = 1; drawHud(); drawOverlay();

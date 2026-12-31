@@ -72,34 +72,34 @@
 <body>
   <main>
     <h1>SuperGuy</h1>
-    <p>Help Tibsie door 100 levels, verdeeld over vijf werelden, en versla de bazen!</p>
+    <p>Help Tibsie through 100 levels across five worlds and defeat the bosses!</p>
     <p id="newYearEvent" class="new-year-event"></p>
     <div class="frame">
       <canvas id="game" width="960" height="540" aria-label="SuperGuy game"></canvas>
-      <button id="restart" hidden>Volgende level</button>
+      <button id="restart" hidden>Next Level</button>
     </div>
-    <p class="hint"><strong>Besturing:</strong> A/D of ←/→ bewegen · W/↑/Spatie springen · J of X aanvallen · K superaanval (Ohio en Rex) · houd springen vast om met Rex te vliegen · pak munten voor extra munten</p>
+    <p class="hint"><strong>Controls:</strong> A/D or ←/→ move · W/↑/Space jump · J or X attack · K special attack (Ohio and Rex) · hold jump to fly with Rex · collect coins for bonus coins</p>
     <section class="roster">
-      <h2>Helden &amp; munten</h2>
+      <h2>Heroes &amp; Coins</h2>
       <p id="wallet"></p>
       <div id="heroes" class="heroes"></div>
       <p id="heroBio" aria-live="polite"></p>
       <p id="rosterMessage" aria-live="polite"></p>
     </section>
     <section class="online" hidden>
-      <h2>Online samen spelen</h2>
+      <h2>Play Online Together</h2>
       <div class="online-actions">
-        <label>Jouw naam<input id="playerName" maxlength="20" value="Speler"></label>
-        <button id="createLobby">Maak lobby</button>
-        <label>Lobbycode<input id="lobbyCodeInput" maxlength="6" placeholder="ABC123" autocomplete="off"></label>
-        <button id="joinLobby">Doe mee</button>
-        <button id="leaveLobby" disabled>Verlaat lobby</button>
+        <label>Your name<input id="playerName" maxlength="20" value="Player"></label>
+        <button id="createLobby">Create Lobby</button>
+        <label>Lobby code<input id="lobbyCodeInput" maxlength="6" placeholder="ABC123" autocomplete="off"></label>
+        <button id="joinLobby">Join</button>
+        <button id="leaveLobby" disabled>Leave Lobby</button>
       </div>
-      <p id="onlineStatus" aria-live="polite">Start de Node-server om online te spelen.</p>
+      <p id="onlineStatus" aria-live="polite">Start the Node server to play online.</p>
       <p id="roomCodeLabel"></p>
       <ul id="onlinePlayers"></ul>
-      <h3>Scorebord</h3>
-      <ol id="leaderboard"><li>Verbind met de server om scores te laden.</li></ol>
+      <h3>Leaderboard</h3>
+      <ol id="leaderboard"><li>Connect to the server to load scores.</li></ol>
     </section>
   </main>
   <script>
@@ -128,23 +128,23 @@
       const TOTAL_LEVELS = LEVELS_PER_WORLD * WORLD_COUNT;
       const keys = new Set();
       const worlds = [
-        { name: "Aarde", bossName: "Mondo", theme: "earth", interval: 88, sky: "#91b8bd", far: "#638781" },
-        { name: "Graslanden", bossName: "Toasti", theme: "grass", interval: 86, sky: "#75c7eb", far: "#5ba878" },
-        { name: "Paddenstoelenbos", bossName: "Gurd", theme: "mushroom", interval: 74, sky: "#a7cbb4", far: "#527c68" },
-        { name: "Waterwereld", bossName: "Bijond", theme: "water", interval: 62, sky: "#318eb8", far: "#1c6280" },
-        { name: "Lavazone", bossName: "ROAR", theme: "lava", interval: 58, sky: "#6d3040", far: "#392b3e" }
+        { name: "Earth", bossName: "Mondo", theme: "earth", interval: 88, sky: "#91b8bd", far: "#638781" },
+        { name: "Grasslands", bossName: "Toasti", theme: "grass", interval: 86, sky: "#75c7eb", far: "#5ba878" },
+        { name: "Mushroom Forest", bossName: "Gurd", theme: "mushroom", interval: 74, sky: "#a7cbb4", far: "#527c68" },
+        { name: "Water World", bossName: "Bijond", theme: "water", interval: 62, sky: "#318eb8", far: "#1c6280" },
+        { name: "Lava Zone", bossName: "ROAR", theme: "lava", interval: 58, sky: "#6d3040", far: "#392b3e" }
       ];
       const heroes = [
-        { id: "zip", name: "Tibsie", role: "geen speciale kracht", bio: "Tibsie heeft geen speciale kracht. Elke aanval doet 1 schade.", price: 0, speed: 4.4, jump: 11.8, hp: 5, power: 1, color: "#1789ed", accent: "#1768cb" },
-        { id: "cinder", name: "Cindy", role: "dubbele sprong", bio: "Druk na Cindy's eerste sprong nog een keer op springen om haar tweede sprong te gebruiken.", price: 20, speed: 3.8, jump: 11.5, hp: 6, power: 1, color: "#ef8044", accent: "#b84937" },
-        { id: "mica", name: "Ohio", role: "superaanval · 20 sec.", bio: "Druk op K voor Ohio's superaanval. Deze doet veel schade en laadt in 20 seconden weer op.", price: 35, speed: 5.3, jump: 11.5, hp: 5, power: 1, color: "#6d61d9", accent: "#433d9e" },
-        { id: "rex", name: "Rex", role: "dubbele schade · dubbele sprong · vliegen · superaanval", bio: "Rex doet dubbele schade, kan dubbel springen en vliegen door springen vast te houden, en gebruikt K voor een superaanval die elke 20 seconden oplaadt.", price: 50, speed: 4.2, jump: 11.8, hp: 5, power: 2, color: "#df4e54", accent: "#872e46" }
+        { id: "zip", name: "Tibsie", role: "no special ability", bio: "Tibsie has no special ability. Each attack deals 1 damage.", price: 0, speed: 4.4, jump: 11.8, hp: 5, power: 1, color: "#1789ed", accent: "#1768cb" },
+        { id: "cinder", name: "Cindy", role: "double jump", bio: "Press jump again after Cindy's first jump to use her second jump.", price: 20, speed: 3.8, jump: 11.5, hp: 6, power: 1, color: "#ef8044", accent: "#b84937" },
+        { id: "mica", name: "Ohio", role: "special attack · 20 sec.", bio: "Press K to use Ohio's special attack. It deals heavy damage and recharges in 20 seconds.", price: 35, speed: 5.3, jump: 11.5, hp: 5, power: 1, color: "#6d61d9", accent: "#433d9e" },
+        { id: "rex", name: "Rex", role: "double damage · double jump · flying · special attack", bio: "Rex deals double damage, can double jump and fly by holding jump, and uses K for a special attack that recharges every 20 seconds.", price: 50, speed: 4.2, jump: 11.8, hp: 5, power: 2, color: "#df4e54", accent: "#872e46" }
       ];
       function getLevel(index) {
         const worldIndex = Math.floor(index / LEVELS_PER_WORLD);
         const worldLevel = index % LEVELS_PER_WORLD + 1;
         const world = worlds[worldIndex];
-        if (!world) throw new RangeError(`Geen wereld beschikbaar voor level ${index + 1}.`);
+        if (!world) throw new RangeError(`No world available for level ${index + 1}.`);
         const healthByLevel = [10, 15, 17, 20];
         const rewardByLevel = [3, 5, 10, 20];
         return {
@@ -157,7 +157,7 @@
           interval: Math.max(38, world.interval - Math.floor((worldLevel - 1) * .7))
         };
       }
-      let player, boss, shots, particles, coins, levelCoinsCollected, levelCoinsTotal, frame, state, attackCooldown, invulnerable;
+      let player, boss, shots, particles, coins, platforms, levelCoinsCollected, levelCoinsTotal, frame, state, attackCooldown, invulnerable;
       let levelIndex = 0, selectedHero = "zip", bank = 0, unlocked = ["zip"];
       let ownedHats = [];
       let jumpPressed = false;
@@ -184,7 +184,7 @@
         const days = Math.max(0, Math.floor(remaining / 86400000));
         const hours = Math.max(0, Math.floor((remaining % 86400000) / 3600000));
         const minutes = Math.max(0, Math.floor((remaining % 3600000) / 60000));
-        newYearEventElement.textContent = `Nieuwjaar-event actief! ${days}d ${hours}u ${minutes}m resterend · Kerstmuts: 15 munten`;
+        newYearEventElement.textContent = `New Year event active! ${days}d ${hours}h ${minutes}m remaining · Santa hat: 15 coins`;
       }
       updateNewYearEvent();
       window.setInterval(updateNewYearEvent, 60000);
@@ -202,22 +202,22 @@
         const savedSelection = saved.selectedHero === "pip" ? "rex" : saved.selectedHero;
         if (unlocked.includes(savedSelection)) selectedHero = savedSelection;
       } catch (error) {
-        console.warn("Opgeslagen voortgang kon niet worden gelezen; een nieuw spel wordt gestart.", error);
+        console.warn("Could not read saved progress; starting a new game.", error);
       }
       try {
         const savedLevel = Number(sessionStorage.getItem("superguy-update-level"));
         if (Number.isInteger(savedLevel) && savedLevel >= 0 && savedLevel < TOTAL_LEVELS) levelIndex = savedLevel;
         sessionStorage.removeItem("superguy-update-level");
       } catch (error) {
-        console.warn("Het huidige level kon niet tijdelijk worden bewaard voor een update.", error);
+        console.warn("Could not temporarily save the current level for an update.", error);
       }
 
       function saveProgress() {
         try {
           localStorage.setItem("skybolt-save", JSON.stringify({ bank, unlocked, ownedHats, selectedHero }));
         } catch (error) {
-          rosterMessage.textContent = "Voortgang kon niet worden opgeslagen in deze browser.";
-          console.error("Voortgang opslaan is mislukt.", error);
+          rosterMessage.textContent = "Progress could not be saved in this browser.";
+          console.error("Failed to save progress.", error);
         }
       }
       async function checkForGameUpdate() {
@@ -229,9 +229,9 @@
           const versionUrl = new URL("version.txt", location.href);
           versionUrl.searchParams.set("check", String(Date.now()));
           const response = await fetch(versionUrl, { cache: "no-store" });
-          if (!response.ok) throw new Error(`Versiecontrole mislukte (${response.status}).`);
+          if (!response.ok) throw new Error(`Version check failed (${response.status}).`);
           const latestVersion = (await response.text()).trim();
-          if (!latestVersion) throw new Error("De server gaf geen versienummer terug.");
+          if (!latestVersion) throw new Error("The server did not return a version number.");
           if (latestVersion !== APP_VERSION) {
             sessionStorage.setItem("superguy-update-level", String(levelIndex));
             updateReloadScheduled = true;
@@ -240,14 +240,14 @@
             location.assign(updatedUrl.toString());
           }
         } catch (error) {
-          console.warn("Controleren op een nieuwe SuperGuy-versie is mislukt.", error);
+          console.warn("Failed to check for a new SuperGuy version.", error);
         } finally {
           updateCheckRunning = false;
         }
       }
       function currentHero() { return heroes.find(h => h.id === selectedHero); }
       function renderRoster() {
-        walletLabel.textContent = `Je hebt ${bank} munten. Kies een vrijgespeelde held of koop een nieuwe.`;
+        walletLabel.textContent = `You have ${bank} coins. Choose an unlocked hero or buy a new one.`;
         heroBio.textContent = currentHero().bio;
         heroesElement.replaceChildren();
         for (const hero of heroes) {
@@ -255,7 +255,7 @@
           card.className = "hero-card";
           const button = document.createElement("button");
           const isUnlocked = unlocked.includes(hero.id);
-          const availability = isUnlocked ? (hero.id === "zip" ? "gratis" : "vrijgespeeld") : `${hero.price} munten`;
+          const availability = isUnlocked ? (hero.id === "zip" ? "free" : "unlocked") : `${hero.price} coins`;
           button.textContent = `${hero.name} · ${availability} · ${hero.role}`;
           button.title = `${hero.name}: ${hero.role}`;
           button.classList.toggle("selected", hero.id === selectedHero);
@@ -267,9 +267,9 @@
               if (bank < hero.price) return;
               bank -= hero.price;
               unlocked.push(hero.id);
-              message = `${hero.name} vrijgespeeld en gekozen!`;
+              message = `${hero.name} unlocked and selected!`;
             } else {
-              message = `${hero.name} gekozen.`;
+              message = `${hero.name} selected.`;
             }
             selectedHero = hero.id;
             saveProgress();
@@ -284,14 +284,14 @@
             const hatButton = document.createElement("button");
             const ownsHat = ownedHats.includes(hero.id);
             hatButton.className = "hat-button";
-            hatButton.textContent = ownsHat ? "Kerstmuts gekocht" : "Kerstmuts · 15 munten";
+            hatButton.textContent = ownsHat ? "Santa hat purchased" : "Santa Hat · 15 coins";
             hatButton.disabled = ownsHat || bank < 15 || state === "playing" || !isNewYearEventActive();
             hatButton.addEventListener("click", () => {
               if (ownsHat || bank < 15 || state === "playing" || !isNewYearEventActive()) return;
               bank -= 15;
               ownedHats.push(hero.id);
               saveProgress();
-              rosterMessage.textContent = `${hero.name} heeft nu een kerstmuts gekocht!`;
+              rosterMessage.textContent = `${hero.name} now has a Santa hat!`;
               renderRoster();
             });
             card.append(hatButton);
@@ -319,7 +319,7 @@
           if (member.id !== onlineLobby?.playerId) remotePlayers.set(member.id, member);
           const hero = heroes.find(item => item.id === member.heroId);
           const row = document.createElement("li");
-          row.textContent = `${member.name}${member.id === onlineLobby?.playerId ? " (jij)" : ""} — ${hero?.name || "Tibsie"}`;
+          row.textContent = `${member.name}${member.id === onlineLobby?.playerId ? " (you)" : ""} — ${hero?.name || "Tibsie"}`;
           onlinePlayersList.append(row);
         }
       }
@@ -327,13 +327,13 @@
         leaderboardList.replaceChildren();
         if (!entries.length) {
           const empty = document.createElement("li");
-          empty.textContent = "Nog geen scores. Versla samen een baas om te beginnen!";
+          empty.textContent = "No scores yet. Defeat a boss together to get started!";
           leaderboardList.append(empty);
           return;
         }
         for (const entry of entries) {
           const row = document.createElement("li");
-          row.textContent = `${entry.name} — ${entry.levels} levels, ${entry.coins} munten`;
+          row.textContent = `${entry.name} — ${entry.levels} levels, ${entry.coins} coins`;
           leaderboardList.append(row);
         }
       }
@@ -354,15 +354,15 @@
           ? (levelIndex === TOTAL_LEVELS - 1 ? "won" : "stage-won")
           : data.playing ? "playing" : "ready";
         restartButton.hidden = !["stage-won", "won", "lost"].includes(state);
-        if (state === "stage-won") restartButton.textContent = "Volgende level";
-        if (state === "won") restartButton.textContent = "Opnieuw spelen";
+        if (state === "stage-won") restartButton.textContent = "Next Level";
+        if (state === "won") restartButton.textContent = "Play Again";
         renderRoster();
       }
       function handleRoomEvent(message) {
         if (message.type === "snapshot" || message.type === "level_started") {
           syncRoom(message);
           if (message.type === "level_started") {
-            onlineStatus.textContent = `Level gestart in lobby ${onlineLobby.code}.`;
+            onlineStatus.textContent = `Level started in lobby ${onlineLobby.code}.`;
             if (message.playing) state = "playing";
           }
         } else if (message.type === "players_update") {
@@ -384,20 +384,20 @@
       }
       function connectToLobby(result) {
         onlineLobby = { code: result.code, playerId: result.player.id };
-        roomCodeLabel.textContent = `Deel deze lobbycode met je vrienden: ${result.code}`;
-        onlineStatus.textContent = `Verbinden met lobby ${result.code}…`;
+        roomCodeLabel.textContent = `Share this lobby code with your friends: ${result.code}`;
+        onlineStatus.textContent = `Connecting to lobby ${result.code}…`;
         remotePlayers.clear();
         updateLobbyControls();
         if (eventSource) eventSource.close();
         eventSource = new EventSource(`/api/events?code=${encodeURIComponent(result.code)}&playerId=${encodeURIComponent(result.player.id)}`);
-        eventSource.onopen = () => { onlineStatus.textContent = `Verbonden met lobby ${result.code}.`; };
-        eventSource.onerror = () => { onlineStatus.textContent = "Verbinding herstellen…"; };
+        eventSource.onopen = () => { onlineStatus.textContent = `Connected to lobby ${result.code}.`; };
+        eventSource.onerror = () => { onlineStatus.textContent = "Reconnecting…"; };
         eventSource.onmessage = event => {
           try {
             handleRoomEvent(JSON.parse(event.data));
           } catch (error) {
-            onlineStatus.textContent = "Er ging iets mis met een online spelupdate.";
-            console.error("Ongeldige lobby-update ontvangen.", error);
+            onlineStatus.textContent = "Something went wrong with an online game update.";
+            console.error("Received an invalid lobby update.", error);
           }
         };
       }
@@ -406,7 +406,7 @@
         apiRequest("/api/lobby/action", {
           code: onlineLobby.code, playerId: onlineLobby.playerId, action, data
         }).catch(error => {
-          onlineStatus.textContent = `Online actie mislukt: ${error.message}`;
+          onlineStatus.textContent = `Online action failed: ${error.message}`;
         });
       }
       async function createLobby() {
@@ -416,7 +416,7 @@
           });
           connectToLobby(result);
         } catch (error) {
-          onlineStatus.textContent = `Lobby maken mislukt: ${error.message}`;
+          onlineStatus.textContent = `Failed to create lobby: ${error.message}`;
         }
       }
       async function joinLobby() {
@@ -431,14 +431,14 @@
             unlocked = [...new Set([...unlocked, ...result.unlockedHeroes])];
             saveProgress();
             renderRoster();
-            rosterMessage.textContent = `Cheat geactiveerd: ${result.coins} munten erbij, alle helden vrijgespeeld en Rex heeft alle superkrachten!`;
-            onlineStatus.textContent = "Cheat geactiveerd. Geen lobby gestart.";
+            rosterMessage.textContent = `Cheat activated: ${result.coins} extra coins, all heroes unlocked, and Rex has all superpowers!`;
+            onlineStatus.textContent = "Cheat activated. No lobby was started.";
             lobbyCodeInput.value = "";
             return;
           }
           connectToLobby(result);
         } catch (error) {
-          onlineStatus.textContent = `Lobby binnengaan mislukt: ${error.message}`;
+          onlineStatus.textContent = `Failed to join lobby: ${error.message}`;
         }
       }
       async function leaveLobby() {
@@ -450,9 +450,9 @@
         remotePlayers.clear();
         try {
           await apiRequest("/api/lobby/leave", { code: leaving.code, playerId: leaving.playerId });
-          onlineStatus.textContent = "Je hebt de lobby verlaten.";
+          onlineStatus.textContent = "You left the lobby.";
         } catch (error) {
-          onlineStatus.textContent = `Lobby verlaten: ${error.message}`;
+          onlineStatus.textContent = `Failed to leave lobby: ${error.message}`;
         }
         roomCodeLabel.textContent = "";
         onlinePlayersList.replaceChildren();
@@ -463,7 +463,7 @@
           const result = await apiRequest("/api/leaderboard");
           renderLeaderboard(result.entries);
         } catch (error) {
-          onlineStatus.textContent = `Scorebord niet bereikbaar: ${error.message}`;
+          onlineStatus.textContent = `Leaderboard unavailable: ${error.message}`;
         }
       }
       createLobbyButton.addEventListener("click", createLobby);
@@ -475,7 +475,7 @@
       } else {
         createLobbyButton.disabled = true;
         joinLobbyButton.disabled = true;
-        onlineStatus.textContent = "Deze versie is voor één speler.";
+        onlineStatus.textContent = "This version is for single-player only.";
       }
 
       function resetStage() {
@@ -483,18 +483,30 @@
         const hero = currentHero();
         player = { x: 150, y: floorY - 38, vx: 0, vy: 0, face: 1, hp: hero.hp, maxHp: hero.hp, grounded: true, jumpsLeft: ["cinder", "rex"].includes(hero.id) ? 2 : 1, superReadyAt: 0, superFlash: 0 };
         boss = { x: 735, y: floorY - 76, hp: level.hp, maxHp: level.hp, timer: 65, flash: 0 };
-        coins = [
-          { x: 190, y: floorY - 48, value: 1 },
-          { x: 350, y: floorY - 48, value: 1 },
-          { x: 520, y: floorY - 48, value: 1 },
-          { x: 690, y: floorY - 48, value: 1 },
-          { x: 865, y: floorY - 48, value: 1 }
+        // Red platforms get new random positions whenever a level starts.
+        // Keep them spread out so the route stays playable.
+        platforms = [
+          { x: 205 + Math.random() * 95, y: 285 + Math.random() * 65, w: 118, h: 14 },
+          { x: 405 + Math.random() * 100, y: 245 + Math.random() * 75, w: 126, h: 14 },
+          { x: 635 + Math.random() * 95, y: 285 + Math.random() * 65, w: 118, h: 14 }
         ];
+        // Coins also move to different random places in every level.
+        // Some stay near the ground and others appear above the red platforms.
+        coins = Array.from({ length: 5 }, (_, i) => {
+          const x = 105 + Math.random() * 750;
+          const usePlatform = i > 0 && Math.random() < 0.65;
+          const platform = platforms[Math.floor(Math.random() * platforms.length)];
+          return {
+            x,
+            y: usePlatform ? platform.y - 30 : floorY - 48 - Math.random() * 28,
+            value: 1
+          };
+        });
         levelCoinsCollected = 0;
         levelCoinsTotal = coins.reduce((sum, coin) => sum + coin.value, 0);
         shots = []; particles = []; frame = 0; attackCooldown = 0; invulnerable = 0;
         state = "ready";
-        restartButton.textContent = "Volgende level";
+        restartButton.textContent = "Next Level";
         restartButton.hidden = levelIndex === 0;
         renderRoster();
       }
@@ -536,15 +548,20 @@
         }
       }
       function finish(result) {
+        if (["stage-won", "won", "lost"].includes(state)) return;
         state = result;
         if (result === "stage-won" || result === "won") {
-          const reward = getLevel(levelIndex).reward;
-          bank += reward;
-          rosterMessage.textContent = `Level gehaald! Je kreeg ${reward} munten.`;
+          const levelReward = getLevel(levelIndex).reward;
+          const collectedReward = levelCoinsCollected || 0;
+          const totalReward = levelReward + collectedReward;
+          bank += totalReward;
+          rosterMessage.textContent = `Level completed! You earned ${collectedReward} collected coins and ${levelReward} level bonus coins.`;
           if (isNewYearEventActive()) launchNewYearFireworks();
           saveProgress();
+        } else if (result === "lost") {
+          rosterMessage.textContent = "Level failed. The coins you collected were not added.";
         }
-        restartButton.textContent = result === "stage-won" ? "Volgende level" : "Opnieuw spelen";
+        restartButton.textContent = result === "stage-won" ? "Next Level" : "Play Again";
         restartButton.hidden = false;
         renderRoster();
       }
@@ -585,7 +602,7 @@
           levelIndex = TOTAL_LEVELS - 1;
           saveProgress();
           finish("won");
-          rosterMessage.textContent = "GEHEIME CHEAT GEACTIVEERD! Alle helden, munten en hoeden vrijgespeeld. Rex geselecteerd en alle 100 levels uitgespeeld!";
+          rosterMessage.textContent = "SECRET CHEAT ACTIVATED! All heroes, coins, and hats unlocked. Rex selected and all 100 levels completed!";
           saveProgress();
           renderRoster();
           return;
@@ -632,7 +649,22 @@
           player.x = Math.max(28, Math.min(W - 28, player.x + player.vx));
           if (hero.id === "rex" && jump && !player.grounded) player.vy = Math.max(-3.2, player.vy - .3);
           else player.vy += .52;
+          const previousBottom = player.y + 38;
           player.y += player.vy;
+          // Land on a red platform when falling onto it.
+          if (player.vy >= 0) {
+            const nextBottom = player.y + 38;
+            const landedPlatform = platforms.find(platform =>
+              previousBottom <= platform.y && nextBottom >= platform.y &&
+              player.x + 17 > platform.x && player.x - 17 < platform.x + platform.w
+            );
+            if (landedPlatform) {
+              player.y = landedPlatform.y - 38;
+              player.vy = 0;
+              player.grounded = true;
+              player.jumpsLeft = ["cinder", "rex"].includes(hero.id) ? 2 : 1;
+            }
+          }
           if (player.y < 62) { player.y = 62; player.vy = 0; }
           if (player.y >= floorY - 38) {
             player.y = floorY - 38; player.vy = 0; player.grounded = true;
@@ -643,11 +675,8 @@
             const collected = new Set(collectedCoins);
             coins = coins.filter(coin => !collected.has(coin));
             const reward = collectedCoins.reduce((sum, coin) => sum + coin.value, 0);
-            bank += reward;
             levelCoinsCollected += reward;
-            rosterMessage.textContent = `Je pakte ${reward} extra ${reward === 1 ? "munt" : "munten"}!`;
-            saveProgress();
-            renderRoster();
+            rosterMessage.textContent = `You collected ${reward} ${reward === 1 ? "coin" : "coins"}! Complete the level to keep them.`;
           }
           if (attackCooldown > 0) attackCooldown--;
           if (player.superFlash > 0) player.superFlash--;
@@ -685,6 +714,13 @@
         ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
       }
       function drawLevelItems() {
+        // Bright red, solid platforms that the player can stand on.
+        for (const platform of platforms) {
+          roundedRect(platform.x, platform.y, platform.w, platform.h, 5, "#d93636");
+          roundedRect(platform.x + 3, platform.y + 2, platform.w - 6, 4, 2, "#ff7770");
+          ctx.fillStyle = "#8f2028";
+          ctx.fillRect(platform.x + 5, platform.y + platform.h - 3, platform.w - 10, 3);
+        }
         for (const coin of coins) {
           const coinWidth = 10 + Math.abs(Math.cos(frame * .08)) * 5;
           const coinY = coin.y + Math.sin(frame * .08 + coin.x) * 3;
@@ -727,13 +763,7 @@
           const x = i * 170 - 20;
           ctx.beginPath(); ctx.moveTo(x, floorY); ctx.quadraticCurveTo(x+65, 260, x+155, floorY); ctx.fill();
         }
-        if (theme === "earth") {
-          ctx.fillStyle = "#b1a17b";
-          for (const [x, y, w, h] of [[85,382,76,15], [245,330,92,18], [660,375,103,17], [790,310,64,15]]) {
-            roundedRect(x, y, w, h, 7, "#756b59");
-            roundedRect(x+4, y-3, w-8, h-7, 5, "#a89a76");
-          }
-        } else if (theme === "mushroom") {
+        if (theme === "mushroom") {
           function mushroom(x, scale, cap) {
             const stemY = floorY - 5, stemW = 17 * scale;
             roundedRect(x-stemW/2, stemY-43*scale, stemW, 45*scale, 7*scale, "#f1dfbd");
@@ -965,22 +995,22 @@
         ctx.font = "20px system-ui";
         for (let i = 0; i < player.maxHp; i++) { ctx.fillStyle = i < player.hp ? "#61e1f4" : "#59667b"; ctx.fillText("♥", 38+i* thirty(), 73); }
         ctx.fillStyle = "#ffd747"; ctx.font = "bold 14px system-ui";
-        ctx.fillText(`● ${bank} MUNTEN`, 38, 99);
+        ctx.fillText(`● ${bank} COINS`, 38, 99);
         if (["mica", "rex"].includes(currentHero().id)) {
           const cooldownSeconds = Math.ceil(Math.max(0, player.superReadyAt - performance.now()) / 1000);
           ctx.fillStyle = cooldownSeconds === 0 ? "#d9c3ff" : "#b3bfd0";
           ctx.font = "bold 12px system-ui";
-          ctx.fillText(cooldownSeconds === 0 ? "SUPER: KLAAR" : `SUPER: ${cooldownSeconds}s`, 38, 121);
+          ctx.fillText(cooldownSeconds === 0 ? "SPECIAL: READY" : `SPECIAL: ${cooldownSeconds}s`, 38, 121);
         }
         roundedRect(W-300, 18, 278, 112, 12, "#18233bdd");
         const currentLevel = getLevel(levelIndex);
         ctx.fillStyle = "#fff"; ctx.font = "bold 14px system-ui";
-        ctx.fillText(`WERELD ${currentLevel.worldNumber}/${WORLD_COUNT} · LEVEL ${currentLevel.worldLevel}/${LEVELS_PER_WORLD}`, W-282, 43);
-        ctx.font = "bold 12px system-ui"; ctx.fillText(`${getLevel(levelIndex).bossName}: ${boss.hp}/${boss.maxHp} LEVENS`, W-282, 64);
+        ctx.fillText(`WORLD ${currentLevel.worldNumber}/${WORLD_COUNT} · LEVEL ${currentLevel.worldLevel}/${LEVELS_PER_WORLD}`, W-282, 43);
+        ctx.font = "bold 12px system-ui"; ctx.fillText(`${getLevel(levelIndex).bossName}: ${boss.hp}/${boss.maxHp} HP`, W-282, 64);
         roundedRect(W-282, 72, 242, 14, 7, "#414d63");
         roundedRect(W-282, 72, 242 * boss.hp / boss.maxHp, 14, 7, "#ff6961");
         ctx.fillStyle = "#ffe04b"; ctx.font = "bold 12px system-ui";
-        ctx.fillText(`MUNTEN: ${levelCoinsCollected}/${levelCoinsTotal}`, W-282, 98);
+        ctx.fillText(`COINS: ${levelCoinsCollected}/${levelCoinsTotal}`, W-282, 98);
         roundedRect(W-282, 105, 242, 12, 6, "#414d63");
         if (levelCoinsTotal > 0) roundedRect(W-282, 105, 242 * levelCoinsCollected / levelCoinsTotal, 12, 6, "#ffd747");
       }
@@ -990,13 +1020,13 @@
           ctx.fillStyle = "#111a2c55"; ctx.fillRect(0, 0, W, H);
           ctx.textAlign = "center"; ctx.fillStyle = "#fff";
           ctx.font = "800 42px system-ui";
-          const title = state === "ready" ? `KLAAR VOOR ${getLevel(levelIndex).name.toUpperCase()}?` :
-            state === "stage-won" ? `${getLevel(levelIndex).bossName.toUpperCase()} VERSLAGEN!` : state === "won" ? "ALLE LEVELS GEHAALD!" : "GEEN ENERGIE MEER";
+          const title = state === "ready" ? `READY FOR ${getLevel(levelIndex).name.toUpperCase()}?` :
+            state === "stage-won" ? `${getLevel(levelIndex).bossName.toUpperCase()} DEFEATED!` : state === "won" ? "ALL LEVELS COMPLETED!" : "OUT OF ENERGY";
           ctx.fillText(title, W/2, 220);
           ctx.font = "20px system-ui";
-          const sub = state === "ready" ? "Druk Enter om te beginnen · verzamel de gouden munten voor extra munten!" :
-            state === "stage-won" ? `Je verdiende ${getLevel(levelIndex).reward} munten!` :
-            state === "won" ? "Alle bazen zijn verslagen. Goed gedaan!" : "Druk op Enter om opnieuw te proberen";
+          const sub = state === "ready" ? "Press Enter to start · collect the golden coins for bonus coins!" :
+            state === "stage-won" ? `You earned ${getLevel(levelIndex).reward} coins!` :
+            state === "won" ? "All bosses defeated. Well done!" : "Press Enter to try again";
           ctx.fillText(sub, W/2, 260);
           ctx.textAlign = "start";
         }
@@ -1019,7 +1049,6 @@
 </html>
 Het contextvenster is vol
 Start een nieuwe chat met een automatische samenvatting van dit gesprek, of upgrade om hier verder te gaan met meer context in elke chat.
-
 
 
 

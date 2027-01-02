@@ -542,6 +542,14 @@
       }
       function superAttack() {
         if (state !== "playing" || !["mica", "rex"].includes(currentHero().id) || performance.now() < player.superReadyAt) return;
+        const level = getLevel(levelIndex);
+        const besideRoar = level.bossName === "ROAR" &&
+          Math.abs(player.x - boss.x) < 92 &&
+          Math.abs(player.y - boss.y) < 82;
+        if (!besideRoar) {
+          rosterMessage.textContent = "The super attack only works when you are next to ROAR.";
+          return;
+        }
         player.superReadyAt = performance.now() + 20000;
         player.superFlash = 18;
         if (onlineLobby) {

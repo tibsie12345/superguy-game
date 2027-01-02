@@ -147,12 +147,16 @@
         if (!world) throw new RangeError(`No world available for level ${index + 1}.`);
         const healthByLevel = [10, 15, 17, 20];
         const rewardByLevel = [3, 5, 10, 20];
+        const baseHp = healthByLevel[index] ?? 20 + (index - 3) * 3;
+        const unlockedHeroBonus = worldIndex === 4
+          ? heroes.filter(hero => hero.id !== "zip" && unlocked.includes(hero.id)).length * 3
+          : 0;
         return {
           ...world,
           name: `${world.name} ${worldLevel}`,
           worldNumber: worldIndex + 1,
           worldLevel,
-          hp: healthByLevel[index] ?? 20 + (index - 3) * 3,
+          hp: baseHp + unlockedHeroBonus,
           reward: rewardByLevel[index] ?? 3,
           interval: Math.max(38, world.interval - Math.floor((worldLevel - 1) * .7))
         };
@@ -275,6 +279,7 @@
             saveProgress();
             if (onlineLobby) sendLobbyAction("hero", { heroId: hero.id });
             if (state === "ready") resetStage();
+            else if (["stage-won", "won", "lost"].includes(state)) resetStage();
             rosterMessage.textContent = message;
             renderRoster();
           });
@@ -483,22 +488,23 @@
         const hero = currentHero();
         player = { x: 150, y: floorY - 38, vx: 0, vy: 0, face: 1, hp: hero.hp, maxHp: hero.hp, grounded: true, jumpsLeft: ["cinder", "rex"].includes(hero.id) ? 2 : 1, superReadyAt: 0, superFlash: 0 };
         boss = { x: 735, y: floorY - 76, hp: level.hp, maxHp: level.hp, timer: 65, flash: 0 };
-        // Red platforms get new random positions whenever a level starts.
-        // Keep them spread out so the route stays playable.
+        const randomBetween = (minimum, maximum) => minimum + Math.random() * (maximum - minimum);
+        // Red platforms get a new, spread-out position whenever a level starts.
         platforms = [
-          { x: 205 + Math.random() * 95, y: 285 + Math.random() * 65, w: 118, h: 14 },
-          { x: 405 + Math.random() * 100, y: 245 + Math.random() * 75, w: 126, h: 14 },
-          { x: 635 + Math.random() * 95, y: 285 + Math.random() * 65, w: 118, h: 14 }
+          { x: randomBetween(180, 290), y: randomBetween(275, 355), w: randomBetween(110, 140), h: 14 },
+          { x: randomBetween(385, 500), y: randomBetween(235, 315), w: randomBetween(110, 140), h: 14 },
+          { x: randomBetween(590, 700), y: randomBetween(275, 355), w: randomBetween(110, 140), h: 14 }
         ];
-        // Coins also move to different random places in every level.
-        // Some stay near the ground and others appear above the red platforms.
+        // Coins are also placed randomly every level, including some on platforms.
         coins = Array.from({ length: 5 }, (_, i) => {
-          const x = 105 + Math.random() * 750;
-          const usePlatform = i > 0 && Math.random() < 0.65;
+          const usePlatform = i > 0 && Math.random() < 0.7;
           const platform = platforms[Math.floor(Math.random() * platforms.length)];
+          const x = usePlatform
+            ? randomBetween(platform.x + 18, platform.x + platform.w - 18)
+            : randomBetween(105, 840);
           return {
             x,
-            y: usePlatform ? platform.y - 30 : floorY - 48 - Math.random() * 28,
+            y: usePlatform ? platform.y - 32 : randomBetween(300, floorY - 58),
             value: 1
           };
         });
@@ -541,7 +547,7 @@
         if (onlineLobby) {
           sendLobbyAction("super");
         } else {
-          boss.hp = Math.max(0, boss.hp - (currentHero().id === "rex" ? 10 : 5));
+          boss.hp = Math.max(0, boss.hp - 5);
           boss.flash = 16;
           burst(boss.x, boss.y - 20, "#d4a9ff", 24);
           if (boss.hp === 0) finish(levelIndex === TOTAL_LEVELS - 1 ? "won" : "stage-won");
